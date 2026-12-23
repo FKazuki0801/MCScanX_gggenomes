@@ -34,17 +34,16 @@ Put these files in one folder, all with the same prefix. For the prefix `MCScanX
 
 ### Genome names
 
-The genome is the chromosome name without its final number and `_Chr`.
+By default, `parse_MCScanX()` keeps each chromosome name as `genome`. To group chromosomes by species, pass a regular expression to `genome` that matches the genome part of the chromosome name. Chromosomes that do not match keep their own name.
 
-| Chromosome | Genome |
-|---|---|
-| `spA_Chr01` | `spA` |
-| `Sa01` | `Sa` |
-| `Chr1` | `Chr` |
-| `scaffold_1` | `scaffold_` |
-| `ChrC`, `ChrM` | `ChrC`, `ChrM` (a genome each) |
+| Chromosome | `genome` argument | Extracted `genome` |
+|---|---|---|
+| `spA_Chr01` | `NULL` (default) | `spA_Chr01` |
+| `spA_Chr01` | `"^[^_]+"` | `spA` |
+| `Sa01` | `"^[A-Za-z]+"` | `Sa` |
+| `At_Chr1`, `ChrC` | `"^[^_]+"` | `At`, `ChrC` |
 
-If two species both have a `Chr1`, they are treated as one genome. Add a prefix for each species, such as `At_Chr1`, before you run MCScanX.
+If two species both have a `Chr1`, add a prefix for each species, such as `At_Chr1`, before you run MCScanX.
 
 ## Output tables
 
@@ -64,7 +63,7 @@ The package includes a small synthetic data set.
 library(MCScanX.gggenomes)
 
 dir <- system.file("extdata", package = "MCScanX.gggenomes")
-syn <- parse_MCScanX(file.path(dir, "example"), out = "example")
+syn <- parse_MCScanX(file.path(dir, "example"), out = "example", genome = "^[^_]+")
 
 # 1. List the collinear regions
 found <- find_regions(syn, region = "spA_g012", flank = 8)
@@ -99,6 +98,55 @@ To choose regions, look at `n_genes`, the number of genes in region 1 that have 
 The gene names are spaced for a figure 330 mm wide. Use a height of 143 mm for two tracks, and 99 + 52 × (number of tracks − 1) mm for more. A track has room for the names of about 68 genes. With more, the names may overlap and you get a warning. The default font is Helvetica Neue; choose another with `font` if it is not installed.
 
 See the [function reference](docs/reference.md) for all arguments and return values. For an example with real genomes, see the [*FLC* example](docs/example-pipeline.md).
+
+## Extending the figure with gggenomes
+
+`plot_synteny()` returns a `gggenomes` (and `ggplot2`) object, so you can layer extra annotations on top of the synteny figure using [gggenomes](https://thackl.github.io/gggenomes/) and `ggplot2` functions. For example, you can overlay transposable elements, conserved motifs, domains, extra BLAST links, or signal/coverage tracks in genomic coordinates (bp).
+
+![Microsynteny around FLC extended with gggenomes features and wiggle signal](docs/images/FLC_synteny_extended.svg)
+
+Illustrative example built on the *FLC* synteny plot: blue bars (TE) added with `add_feats()` + `geom_feat()` and an orange signal track added with `geom_wiggle()` (the TE and signal tracks are simulated for illustration).
+
+Tracks are numbered `"1"`, `"2"`, … from top to bottom as `seq_id`. Run `gggenomes::pull_seqs(p)` to check each track's `seq_id`, chromosome, and coordinate range.
+
+```r
+# Overlay features (e.g. transposable elements) and a signal track in genomic coordinates (bp)
+te <- tibble::tibble(
+  seq_id = c("1", "2"),
+  start  = c(3162300L, 4011200L),
+  end    = c(3165800L, 4016100L),
+  name   = c("TE", "TE")
+)
+
+p2 <- p |>
+  gggenomes::add_feats(te = te, signal = sig) +
+  gggenomes::geom_feat(data = gggenomes::feats(te), colour = "#0077BB", linewidth = 3.5) +
+  gggenomes::geom_feat_note(ggplot2::aes(label = name), data = gggenomes::feats(te), nudge_y = -0.10) +
+  gggenomes::geom_wiggle(
+    ggplot2::aes(z = score),
+    data = gggenomes::feats(signal),
+    geom = "ribbon",
+    bounds = c(0, 0, 1),
+    fill = scales::alpha("#EE7733", 0.35),
+    colour = "#EE7733",
+    height = 0.16,
+    offset = 0.05
+  )
+```
+
+You can also add links with `gggenomes::add_links()` and `geom_link()`, or customise titles, legend placement, and styling with `ggplot2::labs()` and `ggplot2::theme()`:
+
+```r
+p +
+  ggplot2::labs(title = "Microsynteny around FLC") +
+  ggplot2::theme(
+    legend.position = "top",
+    plot.title = ggplot2::element_text(face = "bold", size = 13),
+    plot.background = ggplot2::element_rect(fill = "#F8F8F8", colour = NA)
+  )
+```
+
+Use `ggplot2::theme()` rather than replacing the whole theme with `theme_minimal()` or `theme_bw()`, which would clear the scale bar settings (if you replace the complete theme, re-add `gggenomes::axis_scalebar()`).
 
 ## Reading the figure
 

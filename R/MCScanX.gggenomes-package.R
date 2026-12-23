@@ -1,14 +1,14 @@
 #' @keywords internal
 #' @import dplyr
 #' @import ggplot2
-#' @importFrom stringr fixed str_c str_flatten str_flatten_comma str_match str_remove str_remove_all
+#' @importFrom stringr fixed str_c str_extract str_flatten str_flatten_comma str_match str_remove str_remove_all
 #' @importFrom tibble tibble
 "_PACKAGE"
 
 # dplyr / ggplot2 の列名を R CMD check が未定義の変数と数えないようにする
 utils::globalVariables(c(
   "after", "array", "array_end", "array_end2", "array_start", "array_start2",
-  "block", "block_pairs", "blocks", "chr", "chr1", "chr2", "chr_label",
+  "block", "block_pairs", "blocks", "chr", "chr1", "chr2", "chr_prefix",
   "cluster", "copy", "digits", "end", "end1", "end2", "flip", "flip2", "focal1",
   "focal2", "from", "gene", "gene1", "gene2", "genome", "genome1", "genome2",
   "has_focus", "is_collinear", "is_focal", "label_colour", "label_face",

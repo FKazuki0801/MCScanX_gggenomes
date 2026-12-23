@@ -2,7 +2,8 @@ dir <- system.file("extdata", package = "MCScanX.gggenomes")
 out <- file.path(tempdir(), "example")
 syn <- suppressMessages(parse_MCScanX(
   file.path(dir, "example"),
-  out = out
+  out = out,
+  genome = "^[^_]+"
 ))
 found <- find_regions(syn, "spA_g012", flank = 8)
 # 上から spB、spA（注目領域）、spC
@@ -33,13 +34,42 @@ test_that("parse_MCScanX() writes the three tables", {
   expect_equal(c(blocks$start2[2], blocks$end2[2]), c(min(spC$start), max(spC$end)))
 })
 
-test_that("genome names are the chromosome names without _Chr and the number", {
-  prefix <- local_example()
-  for (file in paste0(prefix, c(".gff", ".collinearity"))) {
-    readr::write_lines(gsub("_Chr1", "01", readr::read_lines(file)), file)
-  }
-  short <- suppressMessages(parse_MCScanX(prefix))
-  expect_equal(unique(short$genes$genome), c("spA", "spB", "spC"))
+test_that("genome names keep chromosome names by default and can be extracted by regex", {
+  raw <- suppressMessages(parse_MCScanX(
+    file.path(dir, "example"),
+    out = withr::local_tempfile()
+  ))
+  expect_equal(unique(raw$genes$genome), c("spA_Chr1", "spB_Chr1", "spC_Chr1"))
+
+  # デフォルトでは 2 行目の座標ラベルに染色体名を繰り返さない。labels 指定時は染色体名を付ける
+  found_raw <- find_regions(raw, "spA_g012", flank = 4)
+  seqs_plain <- seq_table(read_tracks(found_raw)$genes, labels = NULL)
+  expect_false(any(grepl(":", seqs_plain$range, fixed = TRUE)))
+  seqs_labelled <- seq_table(
+    read_tracks(found_raw)$genes,
+    labels = c(spA_Chr1 = "Species a")
+  )
+  expect_match(seqs_labelled$range[1], "^spA_Chr1: ")
+  expect_false(grepl(":", seqs_labelled$range[2], fixed = TRUE))
+
+  # 正規表現で抽出でき、一致しない染色体はそのまま残る
+  partial <- suppressMessages(parse_MCScanX(
+    file.path(dir, "example"),
+    out = withr::local_tempfile(),
+    genome = "^sp[AB]"
+  ))
+  expect_equal(unique(partial$genes$genome), c("spA", "spB", "spC_Chr1"))
+
+  # どの染色体にも一致しない場合は警告して染色体名を残す
+  expect_warning(
+    none <- suppressMessages(parse_MCScanX(
+      file.path(dir, "example"),
+      out = withr::local_tempfile(),
+      genome = "^NOMATCH"
+    )),
+    "matched no chromosome name"
+  )
+  expect_equal(unique(none$genes$genome), c("spA_Chr1", "spB_Chr1", "spC_Chr1"))
 })
 
 test_that("parse_MCScanX() warns without a tandem file", {

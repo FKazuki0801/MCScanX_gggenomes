@@ -4,12 +4,16 @@
 \alias{parse_MCScanX}
 \title{Parse MCScanX results}
 \usage{
-parse_MCScanX(prefix, out = prefix)
+parse_MCScanX(prefix, out = prefix, genome = NULL)
 }
 \arguments{
 \item{prefix}{Path and prefix given to MCScanX, e.g. \code{"MCScanX"}.}
 
 \item{out}{Path and prefix of the files to write.}
+
+\item{genome}{Optional regular expression matching the genome name inside
+each chromosome name, e.g. \code{"^[^_]+"}. If \code{NULL} (default), chromosome
+names are used as they are.}
 }
 \value{
 A list of two tibbles: \code{genes} (one row per gene; \code{array} numbers the
@@ -34,14 +38,17 @@ The files written, replacing any that exist, are
 \item \verb{<out>_links.tsv.gz}: one row per collinear gene pair.
 }
 
-The genome is the chromosome name without its final number and \verb{_Chr}:
-\code{spA_Chr01} belongs to \code{spA}, and \code{Sa01} to \code{Sa}.
+By default, each chromosome keeps its own name as \code{genome}. Give a regular
+expression to \code{genome} to extract the genome name from chromosome names, e.g.
+\code{"^[^_]+"} turns \code{spA_Chr01} into \code{spA}. Chromosome names that do not match
+are kept as they are.
 }
 \examples{
 dir <- system.file("extdata", package = "MCScanX.gggenomes")
 syn <- parse_MCScanX(
   file.path(dir, "example"),
-  out = file.path(tempdir(), "example")
+  out = file.path(tempdir(), "example"),
+  genome = "^[^_]+"
 )
 syn$genes
 }

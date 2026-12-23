@@ -28,7 +28,7 @@ The code below assumes that these three files are in the `mcscanx` folder.
 ```r
 library(MCScanX.gggenomes)
 
-syn <- parse_MCScanX("mcscanx/Al_At")
+syn <- parse_MCScanX("mcscanx/Al_At", genome = "^[^_]+")
 found <- find_regions(syn, region = "AT5G10140", flank = 10)
 found
 ```

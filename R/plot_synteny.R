@@ -37,13 +37,17 @@
 #' @param curve Curvature of the ribbons; 0 draws them straight.
 #' @param font Font family.
 #'
-#' @return A ggplot object.
+#' @return A `gggenomes` (and `ggplot2`) object. Additional features, links, or
+#'   tracks can be layered onto it with `gggenomes` (tracks are indexed from top
+#'   to bottom as `seq_id = "1"`, `"2"`, ...; see [gggenomes::pull_seqs()]) and
+#'   styled with `ggplot2`.
 #' @export
 #' @examples
 #' dir <- system.file("extdata", package = "MCScanX.gggenomes")
 #' syn <- parse_MCScanX(
 #'   file.path(dir, "example"),
-#'   out = file.path(tempdir(), "example")
+#'   out = file.path(tempdir(), "example"),
+#'   genome = "^[^_]+"
 #' )
 #' found <- find_regions(syn, "spA_g012", flank = 4)
 #' found
@@ -567,14 +571,18 @@ seq_table <- function(shown, labels) {
         plotmath_string(genome)
       ),
       name = str_c(name, "*'", copy, "'"),
-      chr_label = str_remove(chr, str_c("^", fixed(genome), "_")),
+      # ゲノム名が染色体名そのままで種名ラベルもないときは、2 行目で染色体名を繰り返さない
+      chr_prefix = if_else(
+        genome == chr & !genome %in% names(labels),
+        "",
+        str_c(str_remove(chr, str_c("^", fixed(genome), "_")), ": ")
+      ),
       span_bp = end - start,
       digits = if_else(span_bp < 5e4, 3L, 2L),
       left_mb = if_else(flip, end, start) / 1e6,
       right_mb = if_else(flip, start, end) / 1e6,
       range = str_c(
-        chr_label,
-        ": ",
+        chr_prefix,
         sprintf(str_c("%.", digits, "f-%.", digits, "f Mb"), left_mb, right_mb),
         if_else(flip, " (rev.)", "")
       )

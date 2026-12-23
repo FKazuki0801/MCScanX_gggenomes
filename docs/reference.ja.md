@@ -9,13 +9,14 @@
 MCScanX のファイルを読み込み、3つの表を書き出し、`find_regions()` に渡すデータを返します。
 
 ```r
-parse_MCScanX(prefix, out = prefix)
+parse_MCScanX(prefix, out = prefix, genome = NULL)
 ```
 
 | 引数 | 意味 |
 |---|---|
 | `prefix` | MCScanX のファイルのパスと接頭辞。例: `"MCScanX"` |
 | `out` | 書き出す表のパスと接頭辞。既定では入力ファイルと同じ場所に書き出されます。同名のファイルは上書きされます |
+| `genome` | 染色体名からゲノム名を抜き出す正規表現。例: `"^[^_]+"`。`NULL`（既定）では染色体名をそのまま使います。一致しない染色体は、そのままの名前を残します |
 
 ファイルが不完全な場合や、`.gff` にない遺伝子が `.collinearity` に含まれている場合は、処理が停止します。
 
@@ -27,7 +28,7 @@ parse_MCScanX(prefix, out = prefix)
 
 | 列 | 意味 |
 |---|---|
-| `genome` | ゲノム名。染色体名から取り出します |
+| `genome` | ゲノム名。既定では染色体名そのもの、`genome` を指定した場合は一致した部分 |
 | `chr` | 染色体 |
 | `order` | 染色体上での遺伝子の順位 |
 | `gene` | 遺伝子 ID |
@@ -127,4 +128,4 @@ plot_synteny(
 
 ### 戻り値
 
-ggplot オブジェクトです。`theme()` などの ggplot2 の関数で変更でき、`ggsave()` で保存できます。
+`gggenomes`（兼 `ggplot2`）オブジェクトです。`gggenomes::add_feats()`、`geom_feat()`、`add_links()`、`geom_wiggle()` などの gggenomes のレイヤーや、`theme()` などの ggplot2 の関数をそのまま足して拡張でき、`ggsave()` で保存できます。各トラックは上から順に `seq_id = "1"`、`"2"`、… として登録されています（染色体や座標との対応は `gggenomes::pull_seqs(p)` で確認できます）。

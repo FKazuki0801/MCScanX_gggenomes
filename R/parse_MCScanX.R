@@ -14,11 +14,16 @@
 #' * `<out>_blocks.tsv.gz`: one row per collinear block;
 #' * `<out>_links.tsv.gz`: one row per collinear gene pair.
 #'
-#' The genome is the chromosome name without its final number and `_Chr`:
-#' `spA_Chr01` belongs to `spA`, and `Sa01` to `Sa`.
+#' By default, each chromosome keeps its own name as `genome`. Give a regular
+#' expression to `genome` to extract the genome name from chromosome names, e.g.
+#' `"^[^_]+"` turns `spA_Chr01` into `spA`. Chromosome names that do not match
+#' are kept as they are.
 #'
 #' @param prefix Path and prefix given to MCScanX, e.g. `"MCScanX"`.
 #' @param out Path and prefix of the files to write.
+#' @param genome Optional regular expression matching the genome name inside
+#'   each chromosome name, e.g. `"^[^_]+"`. If `NULL` (default), chromosome
+#'   names are used as they are.
 #'
 #' @return A list of two tibbles: `genes` (one row per gene; `array` numbers the
 #'   tandem arrays) and `links` (one row per collinear pair and direction; a pair
@@ -28,11 +33,16 @@
 #' dir <- system.file("extdata", package = "MCScanX.gggenomes")
 #' syn <- parse_MCScanX(
 #'   file.path(dir, "example"),
-#'   out = file.path(tempdir(), "example")
+#'   out = file.path(tempdir(), "example"),
+#'   genome = "^[^_]+"
 #' )
 #' syn$genes
-parse_MCScanX <- function(prefix, out = prefix) {
-  genes <- read_genes(str_c(prefix, ".gff"))
+parse_MCScanX <- function(prefix, out = prefix, genome = NULL) {
+  stopifnot(
+    "genome must be NULL or a single regular expression" =
+      is.null(genome) || is_string(genome)
+  )
+  genes <- read_genes(str_c(prefix, ".gff"), genome = genome)
   collinearity <- read_collinearity(str_c(prefix, ".collinearity"), genes)
   tandem <- read_tandem(str_c(prefix, ".tandem"))
 
@@ -54,7 +64,7 @@ parse_MCScanX <- function(prefix, out = prefix) {
 }
 
 # 染色体の上での順位（order）を付ける。相手領域のまとまりや flank は、距離ではなく遺伝子の数で数えるため
-read_genes <- function(path) {
+read_genes <- function(path, genome = NULL) {
   genes <- readr::read_tsv(
     path,
     col_names = c("chr", "gene", "start", "end"),
@@ -66,11 +76,24 @@ read_genes <- function(path) {
     "gene start must be <= end in <prefix>.gff" = all(genes$start <= genes$end),
     "duplicate gene IDs in <prefix>.gff" = !anyDuplicated(genes$gene)
   )
+  extracted <- extract_genome(genes$chr, genome)
   genes |>
-    mutate(genome = str_remove(chr, "(_Chr)?[0-9]+$")) |>
+    mutate(genome = extracted) |>
     arrange(genome, chr, start, end) |>
     mutate(order = row_number(), .by = chr) |>
     select("genome", "chr", "order", "gene", "start", "end")
+}
+
+# 正規表現が指定されたときは染色体名からゲノム名を抜き出し、一致しない染色体はそのまま残す
+extract_genome <- function(chr, pattern) {
+  if (is.null(pattern)) {
+    return(chr)
+  }
+  matched <- na_if(str_extract(chr, pattern), "")
+  if (all(is.na(matched))) {
+    warning("genome pattern matched no chromosome name: ", pattern, call. = FALSE)
+  }
+  coalesce(matched, chr)
 }
 
 read_collinearity <- function(path, genes) {

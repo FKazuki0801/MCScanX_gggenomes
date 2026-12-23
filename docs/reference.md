@@ -9,13 +9,14 @@ The three functions are used in this order: `parse_MCScanX()`, `find_regions()`,
 Reads the MCScanX files, writes three tables, and returns the data for `find_regions()`.
 
 ```r
-parse_MCScanX(prefix, out = prefix)
+parse_MCScanX(prefix, out = prefix, genome = NULL)
 ```
 
 | Argument | Meaning |
 |---|---|
 | `prefix` | Path and prefix of the MCScanX files, for example `"MCScanX"` |
 | `out` | Path and prefix of the tables to write. By default they go next to the input. Files of the same name are replaced |
+| `genome` | Optional regular expression matching the genome name inside each chromosome name, for example `"^[^_]+"`. If `NULL` (default), each chromosome keeps its own name. Non-matching chromosomes keep their own name |
 
 It stops if a file is incomplete or if `.collinearity` contains a gene that is not in `.gff`.
 
@@ -27,7 +28,7 @@ A list of two tables.
 
 | Column | Meaning |
 |---|---|
-| `genome` | Genome, taken from the chromosome name |
+| `genome` | Genome: the chromosome name by default, or the part matched by `genome` |
 | `chr` | Chromosome |
 | `order` | Rank of the gene along the chromosome |
 | `gene` | Gene ID |
@@ -127,4 +128,4 @@ The region with the focal gene is drawn left to right, or the top one if no gene
 
 ### Return value
 
-A ggplot object. You can change it with `theme()` and other ggplot2 functions, and save it with `ggsave()`.
+A `gggenomes` (and `ggplot2`) object. You can extend it with gggenomes layers (such as `gggenomes::add_feats()`, `geom_feat()`, `add_links()`, and `geom_wiggle()`) as well as `theme()` and other ggplot2 functions, and save it with `ggsave()`. Tracks are indexed from top to bottom as `seq_id = "1"`, `"2"`, … (`gggenomes::pull_seqs(p)` shows the mapping to chromosomes and coordinates).

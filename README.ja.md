@@ -34,17 +34,16 @@ pak::pak("FKazuki0801/MCScanX_gggenomes")
 
 ### ゲノム名
 
-ゲノム名は、染色体名から末尾の番号と `_Chr` を除いたものです。
+既定では、`parse_MCScanX()` は染色体名をそのまま `genome` として使います。染色体を種ごとにまとめたい場合は、`genome` に染色体名からゲノム名を抜き出す正規表現を指定します。一致しない染色体は、そのままの名前を残します。
 
-| 染色体名 | ゲノム名 |
-|---|---|
-| `spA_Chr01` | `spA` |
-| `Sa01` | `Sa` |
-| `Chr1` | `Chr` |
-| `scaffold_1` | `scaffold_` |
-| `ChrC`、`ChrM` | `ChrC`、`ChrM`（それぞれ別のゲノム） |
+| 染色体名 | `genome` 引数 | 抽出される `genome` |
+|---|---|---|
+| `spA_Chr01` | `NULL`（既定） | `spA_Chr01` |
+| `spA_Chr01` | `"^[^_]+"` | `spA` |
+| `Sa01` | `"^[A-Za-z]+"` | `Sa` |
+| `At_Chr1`、`ChrC` | `"^[^_]+"` | `At`、`ChrC` |
 
-2つの種がどちらも `Chr1` という染色体名を使っていると、1つのゲノムとして扱われます。MCScanX を実行する前に、`At_Chr1` のように種ごとの接頭辞を付けてください。
+2つの種がどちらも `Chr1` という染色体名を使っている場合は、MCScanX を実行する前に `At_Chr1` のように種ごとの接頭辞を付けてください。
 
 ## 出力される表
 
@@ -64,7 +63,7 @@ pak::pak("FKazuki0801/MCScanX_gggenomes")
 library(MCScanX.gggenomes)
 
 dir <- system.file("extdata", package = "MCScanX.gggenomes")
-syn <- parse_MCScanX(file.path(dir, "example"), out = "example")
+syn <- parse_MCScanX(file.path(dir, "example"), out = "example", genome = "^[^_]+")
 
 # 1. collinear な領域を一覧にする
 found <- find_regions(syn, region = "spA_g012", flank = 8)
@@ -99,6 +98,55 @@ ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203,
 遺伝子名の間隔は、幅 330 mm の図に合わせてあります。高さは、トラックが2本なら 143 mm、3本以上なら 99 + 52 ×（トラック数 − 1）mm にしてください。1つのトラックに遺伝子名が収まるのは約68個までです。それより多いと警告が出て、名前が重なることがあります。既定のフォントは Helvetica Neue です。インストールされていない場合は、`font` で別のフォントを指定してください。
 
 すべての引数と戻り値は、[関数リファレンス](docs/reference.ja.md)を参照してください。実際のゲノムデータでの例は[実行例](docs/example-pipeline.ja.md)にあります。
+
+## gggenomes で要素を足す
+
+`plot_synteny()` が返すのは `gggenomes`（兼 `ggplot2`）オブジェクトなので、[gggenomes](https://thackl.github.io/gggenomes/) や `ggplot2` の関数をそのまま足して図を拡張できます。たとえば、転移因子（TE）、保存モチーフ、ドメイン、追加の BLAST リンク、シグナル／カバレッジトラックなどをゲノム座標（bp）のまま重ね描きできます。
+
+![gggenomes で追加要素とシグナル波形を重ねた FLC のマイクロシンテニー](docs/images/FLC_synteny_extended.svg)
+
+*FLC* の図に、青いバー（TE：`add_feats()` + `geom_feat()`）とオレンジのシグナル波形（`geom_wiggle()`）を重ねた説明用の例です（TE とシグナルは機能紹介のための模擬データ）。
+
+各トラックの `seq_id` は上から順に `"1"`、`"2"`、… です。トラック番号と染色体・座標範囲の対応は `gggenomes::pull_seqs(p)` で確認できます。
+
+```r
+# ゲノム座標（bp）で追加要素（例: 転移因子）やシグナル波形を重ねる
+te <- tibble::tibble(
+  seq_id = c("1", "2"),
+  start  = c(3162300L, 4011200L),
+  end    = c(3165800L, 4016100L),
+  name   = c("TE", "TE")
+)
+
+p2 <- p |>
+  gggenomes::add_feats(te = te, signal = sig) +
+  gggenomes::geom_feat(data = gggenomes::feats(te), colour = "#0077BB", linewidth = 3.5) +
+  gggenomes::geom_feat_note(ggplot2::aes(label = name), data = gggenomes::feats(te), nudge_y = -0.10) +
+  gggenomes::geom_wiggle(
+    ggplot2::aes(z = score),
+    data = gggenomes::feats(signal),
+    geom = "ribbon",
+    bounds = c(0, 0, 1),
+    fill = scales::alpha("#EE7733", 0.35),
+    colour = "#EE7733",
+    height = 0.16,
+    offset = 0.05
+  )
+```
+
+このほか、`gggenomes::add_links()` と `geom_link()` で別のリンクを足したり、`ggplot2::labs()` や `ggplot2::theme()` でタイトル・凡例の位置・背景色などを上書きしたりできます。
+
+```r
+p +
+  ggplot2::labs(title = "Microsynteny around FLC") +
+  ggplot2::theme(
+    legend.position = "top",
+    plot.title = ggplot2::element_text(face = "bold", size = 13),
+    plot.background = ggplot2::element_rect(fill = "#F8F8F8", colour = NA)
+  )
+```
+
+なお、`theme_minimal()` や `theme_bw()` のような完全なテーマを後から足すとスケールバーの設定が消えるため、見た目の調整には `ggplot2::theme()` を使ってください（完全なテーマに差し替える場合は、その後に `gggenomes::axis_scalebar()` を足し直します）。
 
 ## 図の読み方
 

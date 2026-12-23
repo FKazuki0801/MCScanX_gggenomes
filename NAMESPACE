@@ -9,6 +9,7 @@ import(ggplot2)
 importFrom(stringr,
   fixed,
   str_c,
+  str_extract,
   str_flatten,
   str_flatten_comma,
   str_match,

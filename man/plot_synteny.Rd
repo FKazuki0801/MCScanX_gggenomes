@@ -43,7 +43,10 @@ the focal gene with its partners.}
 \item{font}{Font family.}
 }
 \value{
-A ggplot object.
+A \code{gggenomes} (and \code{ggplot2}) object. Additional features, links, or
+tracks can be layered onto it with \code{gggenomes} (tracks are indexed from top
+to bottom as \code{seq_id = "1"}, \code{"2"}, ...; see \code{\link[gggenomes:pull_seqs]{gggenomes::pull_seqs()}}) and
+styled with \code{ggplot2}.
 }
 \description{
 Draws regions listed by \code{\link[=find_regions]{find_regions()}}, one track each. All tracks share one
@@ -73,7 +76,8 @@ more. Save with \code{ggsave(device = cairo_pdf)} to embed the font.
 dir <- system.file("extdata", package = "MCScanX.gggenomes")
 syn <- parse_MCScanX(
   file.path(dir, "example"),
-  out = file.path(tempdir(), "example")
+  out = file.path(tempdir(), "example"),
+  genome = "^[^_]+"
 )
 found <- find_regions(syn, "spA_g012", flank = 4)
 found

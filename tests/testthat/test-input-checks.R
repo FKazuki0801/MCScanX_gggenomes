@@ -51,6 +51,15 @@ test_that("the legend names the focal gene as the figure does", {
   expect_match(legend_names(p), "(g012)", fixed = TRUE, all = FALSE)
 })
 
+test_that("genome must be NULL or a single regular expression", {
+  for (bad in list(123, NA_character_, c("^spA", "^spB"))) {
+    expect_error(
+      parse_MCScanX(example_prefix(), out = withr::local_tempfile(), genome = bad),
+      "single regular expression"
+    )
+  }
+})
+
 test_that("pairs of a block without a header are an error", {
   prefix <- withr::local_tempfile()
   for (ext in c(".gff", ".tandem", ".collinearity")) {

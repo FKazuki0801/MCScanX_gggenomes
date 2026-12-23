@@ -28,7 +28,7 @@ Ensembl で配布されている次のデータを使いました。
 ```r
 library(MCScanX.gggenomes)
 
-syn <- parse_MCScanX("mcscanx/Al_At")
+syn <- parse_MCScanX("mcscanx/Al_At", genome = "^[^_]+")
 found <- find_regions(syn, region = "AT5G10140", flank = 10)
 found
 ```
