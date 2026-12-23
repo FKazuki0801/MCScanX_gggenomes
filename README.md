@@ -64,7 +64,7 @@ ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203,
 
 - `focus` is a gene ID or a region such as `"spA_Chr1:10000-50000"`.
 - `tracks` lists the genomes from top to bottom, with the number of regions to draw for each.
-- `flank` is the number of genes added on each side of the focus. The range is then extended until both ends are collinear genes.
+- `flank` is the number of genes added on each side of the focus. The range is then extended, by up to `max_gap` genes on each side, until both ends are collinear genes. If there is none, you get a warning.
 - `reg$candidates` lists all partner regions that were found, best first within each genome.
 - `labels` gives species names, which are drawn in italics.
 - `shorten` takes a function that shortens long gene IDs, for example `shorten = \(id) sub("^rna-", "", id)`.

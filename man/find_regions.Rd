@@ -19,7 +19,8 @@ are paralogous regions.}
 \item{flank}{Number of genes added on each side of the focus.}
 
 \item{max_gap}{Partner genes further apart than this number of genes are
-separate regions.}
+separate regions. Also the largest number of genes by which each side of the
+focal range is extended beyond `flank`.}
 }
 \value{
 A list for [plot_synteny()]: `focus`, `candidates` (all partner
@@ -28,8 +29,9 @@ A list for [plot_synteny()]: `focus`, `candidates` (all partner
 }
 \description{
 Takes the genes around the focus, looks up their collinear partners and groups
-the partners into regions. The focal range is then extended outwards until
-both ends are genes collinear with a region that is drawn.
+the partners into regions. The focal range is then extended outwards, by up to
+`max_gap` genes on each side, until both ends are genes collinear with a region
+that is drawn. If there is no such gene, a warning is given.
 }
 \details{
 Regions are ranked by the number of focal genes with a partner in them. The

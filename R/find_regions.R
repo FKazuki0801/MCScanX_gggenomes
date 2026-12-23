@@ -1,8 +1,9 @@
 #' Find the regions collinear with a focal gene or region
 #'
 #' Takes the genes around the focus, looks up their collinear partners and groups
-#' the partners into regions. The focal range is then extended outwards until
-#' both ends are genes collinear with a region that is drawn.
+#' the partners into regions. The focal range is then extended outwards, by up to
+#' `max_gap` genes on each side, until both ends are genes collinear with a region
+#' that is drawn. If there is no such gene, a warning is given.
 #'
 #' Regions are ranked by the number of focal genes with a partner in them. The
 #' first one is not necessarily orthologous: blocks left by old whole-genome
@@ -16,7 +17,8 @@
 #'   are paralogous regions.
 #' @param flank Number of genes added on each side of the focus.
 #' @param max_gap Partner genes further apart than this number of genes are
-#'   separate regions.
+#'   separate regions. Also the largest number of genes by which each side of the
+#'   focal range is extended beyond `flank`.
 #'
 #' @return A list for [plot_synteny()]: `focus`, `candidates` (all partner
 #'   regions found, best first within each genome), `regions` (those to draw),
@@ -34,6 +36,8 @@ find_regions <- function(syn, focus, tracks, flank = 10, max_gap = 50) {
   genes <- syn$genes
   links <- syn$links
   stopifnot(
+    "focus must be a single gene ID or region" = is.character(focus) &&
+      length(focus) == 1,
     "tracks must be named by genome" = length(tracks) > 0 &&
       !is.null(names(tracks)),
     "duplicate genome in tracks" = !anyDuplicated(names(tracks)),
@@ -59,11 +63,31 @@ find_regions <- function(syn, focus, tracks, flank = 10, max_gap = 50) {
   }
 
   # 図の両端が共線性ペアになるよう、注目範囲を外へ広げる
+  # 広げると領域の順位が入れ替わることがあるので、描く領域と両端が合うまで繰り返す
   partner_genes <- filter(genes, genome %in% names(tracks))
-  nearby <- best(find_candidates(window, links, partner_genes, focus, max_gap))
-  ends <- collinear_ends(window, home_genes, links, genes, nearby, max_gap)
-  window <- filter(home_genes, between(order, ends[1], ends[2]))
-  candidates <- find_candidates(window, links, partner_genes, focus, max_gap)
+  limits <- range(window$order) + c(-max_gap, max_gap)
+  repeat {
+    candidates <- find_candidates(window, links, partner_genes, focus, max_gap)
+    ends <- collinear_ends(
+      window,
+      filter(home_genes, between(order, limits[1], limits[2])),
+      links,
+      genes,
+      best(candidates),
+      max_gap
+    )
+    new <- coalesce(ends, range(window$order))
+    if (all(new == range(window$order))) {
+      break
+    }
+    window <- filter(home_genes, between(order, new[1], new[2]))
+  }
+  if (anyNA(ends)) {
+    warning(
+      "no collinear gene found within max_gap beyond one end of the focus",
+      call. = FALSE
+    )
+  }
 
   regions <- window |>
     summarise(
@@ -126,11 +150,11 @@ find_candidates <- function(window, links, partner_genes, focus, max_gap) {
       n_genes = n_distinct(gene1),
       n_partners = n_distinct(gene2),
       has_focus = any(gene1 == focus),
-      max_block_pairs = if (n() > 0L) max(block_pairs) else 0L,
-      start = min(start),
-      end = max(end),
-      from = min(order),
-      to = max(order),
+      max_block_pairs = max_or_na(block_pairs),
+      start = min_or_na(start),
+      end = max_or_na(end),
+      from = min_or_na(order),
+      to = max_or_na(order),
       # 注目領域と逆向きに並ぶ領域は左右を反転して描き、リボンの交差を減らす
       # 小さな局所逆位 block に引きずられないよう、親 block のペア数で重みづけして向きを決める
       flip = sum(block_pairs * (orientation == "minus")) >
@@ -152,9 +176,15 @@ find_candidates <- function(window, links, partner_genes, focus, max_gap) {
     select(-"after", -"cluster")
 }
 
-# 表示する相手領域（とその前後 max_gap 遺伝子）にペアをもつ、注目範囲のすぐ外の遺伝子の順位を返す
+# 相手が 1 つもないとき、summarise() は空のベクトルで評価されるので、min() と max() の警告を避ける
+min_or_na <- function(x) if (length(x) > 0) min(x) else x[NA_integer_]
+max_or_na <- function(x) if (length(x) > 0) max(x) else x[NA_integer_]
+
+# 表示する相手領域（とその前後 max_gap 遺伝子）にペアをもつ遺伝子のうち、注目範囲の端かそのすぐ外にあるものの順位を返す
+# 同じ染色体の遠くにある重複遺伝子まで広がらないよう、home_genes は広げてよい範囲の遺伝子だけにする。なければ NA
 collinear_ends <- function(window, home_genes, links, genes, nearby, max_gap) {
   anchors <- links |>
+    filter(!gene2 %in% window$gene) |>
     inner_join(
       select(home_genes, gene1 = "gene", order1 = "order"),
       by = "gene1"
@@ -171,14 +201,10 @@ collinear_ends <- function(window, home_genes, links, genes, nearby, max_gap) {
     filter(order >= from - max_gap, order <= to + max_gap) |>
     pull(order1)
   old <- range(window$order)
-  new <- c(
-    max(anchors[anchors <= old[1]], -Inf),
-    min(anchors[anchors >= old[2]], Inf)
+  c(
+    max_or_na(anchors[anchors <= old[1]]),
+    min_or_na(anchors[anchors >= old[2]])
   )
-  if (any(is.infinite(new))) {
-    warning("no collinear gene found beyond one end of the focus", call. = FALSE)
-  }
-  if_else(is.finite(new), new, old)
 }
 
 # 入れ子や大きな重なり（遺伝子予測の誤りや代替転写産物の混入）は、図では重なって見えにくいので警告する

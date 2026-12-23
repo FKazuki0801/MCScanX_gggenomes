@@ -104,3 +104,94 @@ test_that("plot_synteny() returns a ggplot that can be saved", {
   pdf <- withr::local_tempfile(fileext = ".pdf")
   expect_no_error(ggplot2::ggsave(pdf, p, width = 330, height = 203, units = "mm"))
 })
+
+# 染色体ごとの遺伝子数と、ペア（相手の染色体、注目側の順位、相手側の順位）から作る小さなデータ
+toy_syn <- function(n, pairs) {
+  genes <- tibble::tibble(chr = rep(names(n), n), order = sequence(n)) |>
+    dplyr::mutate(
+      genome = sub("[0-9]+$", "", chr),
+      gene = paste0(chr, "_", order),
+      start = order * 1000L,
+      end = start + 500L,
+      array = NA_integer_
+    )
+  links <- tibble::tibble(
+    block = 0L,
+    block_pairs = nrow(pairs),
+    orientation = "plus",
+    gene1 = paste0("spA1_", pairs$a),
+    gene2 = paste0(pairs$chr, "_", pairs$b)
+  )
+  list(
+    genes = genes,
+    links = dplyr::bind_rows(links, dplyr::rename(links, gene1 = "gene2", gene2 = "gene1"))
+  )
+}
+
+test_that("the focal range is not extended by more than max_gap", {
+  # 1 番は遠くにあるが、相手は注目領域の相手のすぐ隣にある
+  pairs <- data.frame(a = c(1, 296:304), chr = "spB1", b = c(95, 96:104))
+  far <- toy_syn(c(spA1 = 400, spB1 = 200), pairs)
+  expect_warning(
+    reg <- find_regions(far, "spA1_300", c(spB = 1, spA = 1), flank = 10),
+    "within max_gap"
+  )
+  expect_equal(range(reg$genes$order[reg$genes$genome == "spA"]), c(290, 310))
+  expect_warning(
+    find_regions(far, "spA1_300", c(spB = 1, spA = 1), flank = 4),
+    NA
+  )
+})
+
+test_that("the focal range ends at partners of the drawn region when the ranks change", {
+  # flank の範囲では spB1 が 1 位だが、範囲を広げると spB2 が 1 位になる
+  pairs <- rbind(
+    data.frame(a = c(40, 46:50, 56), chr = "spB1", b = 101:107),
+    data.frame(a = c(39, 41:44, 51:54, 57), chr = "spB2", b = 101:110)
+  )
+  swap <- toy_syn(c(spA1 = 100, spB1 = 200, spB2 = 200), pairs)
+  expect_no_warning(
+    reg <- find_regions(swap, "spA1_50", c(spB = 1, spA = 1), flank = 5)
+  )
+  expect_equal(reg$regions$chr, c("spB2", "spA1"))
+  focal_track <- reg$genes[reg$genes$genome == "spA", ]
+  expect_equal(range(focal_track$order), c(39, 57))
+  expect_true(all(c("spA1_39", "spA1_57") %in% reg$pairs$gene2))
+})
+
+test_that("a focus without any partner gives only the package's own warnings", {
+  alone <- toy_syn(c(spA1 = 50, spB1 = 50), data.frame(a = 1, chr = "spB1", b = 1))
+  warnings <- capture_warnings({
+    reg <- find_regions(alone, "spA1_30", c(spB = 1, spA = 1), flank = 3)
+    plot_synteny(reg, font = "sans")
+  })
+  expect_match(warnings, "within max_gap|fewer regions", all = TRUE)
+  expect_equal(nrow(reg$candidates), 0)
+})
+
+test_that("find_regions() rejects more than one focus", {
+  expect_error(find_regions(syn, c("spA_g008", "spA_g012"), tracks), "single gene ID")
+})
+
+test_that("labels may contain quotes and backslashes", {
+  reg <- find_regions(syn, "spA_g012", tracks, flank = 4)
+  p <- plot_synteny(reg, labels = c(spA = "S. a 'x' \\ y"), font = "sans")
+  pdf <- withr::local_tempfile(fileext = ".pdf")
+  expect_no_error(ggplot2::ggsave(pdf, p, width = 330, height = 203, units = "mm"))
+})
+
+test_that("the scale bar uses the chosen font", {
+  reg <- find_regions(syn, "spA_g012", tracks, flank = 4)
+  p <- plot_synteny(reg, font = "serif")
+  expect_equal(p$theme$gggenomes.scalebar.text$family, "serif")
+})
+
+test_that("every gene has a black outline", {
+  reg <- find_regions(syn, "spA_g012", tracks, flank = 4)
+  p <- plot_synteny(reg, font = "sans")
+  is_gene <- vapply(p$layers, \(layer) inherits(layer$geom, "GeomGene"), logical(1))
+  expect_equal(sum(is_gene), 1)
+  drawn <- ggplot2::layer_data(p, which(is_gene))
+  expect_equal(nrow(drawn), nrow(reg$genes))
+  expect_equal(unique(drawn$colour), "black")
+})

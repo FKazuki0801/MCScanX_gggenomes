@@ -73,8 +73,8 @@ find_regions(syn, focus, tracks, flank = 10, max_gap = 50)
 | `syn` | Result of `parse_MCScanX()` |
 | `focus` | Gene ID, or a region such as `"spA_Chr1:10000-50000"` |
 | `tracks` | Number of regions to draw for each genome, from top to bottom, for example `c(spB = 1, spA = 1)`. The genome of the focus must be included, and its first region is the focus itself |
-| `flank` | Number of genes added on each side of the focus. The range is then extended until both ends are collinear genes |
-| `max_gap` | Partner genes more than this number of genes apart are treated as separate regions |
+| `flank` | Number of genes added on each side of the focus. The range is then extended, by up to `max_gap` genes on each side, until both ends are collinear genes. If there is none, you get a warning |
+| `max_gap` | Partner genes more than this number of genes apart are treated as separate regions. Also the limit on how far each side of the range is extended |
 
 ### Return value
 

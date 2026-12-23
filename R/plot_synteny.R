@@ -93,8 +93,8 @@ plot_synteny <- function(
     filter(!is.na(array)) |>
     filter(n() > 1, .by = c(seq_id, array)) |>
     summarise(
-      x = min(label_x) - 1.2 * mm,
-      xend = max(label_x) + 1.2 * mm,
+      x = min_or_na(label_x) - 1.2 * mm,
+      xend = max_or_na(label_x) + 1.2 * mm,
       y = first(y + side * 0.205),
       .by = c(seq_id, array)
     )
@@ -114,7 +114,8 @@ plot_synteny <- function(
     p +
       gggenomes::geom_seq(colour = "black", linewidth = 0.55) +
       gggenomes::geom_gene(
-        aes(fill = class, colour = class),
+        aes(fill = class),
+        colour = "black", # 隣り合う遺伝子の境目を見分けられるよう、すべての遺伝子に枠を付ける
         size = 4.5,
         shape = 0, # 転写の向きは示さないので、矢印ではなく箱で描く
         stroke = 0.4,
@@ -180,6 +181,20 @@ plot_synteny <- function(
       ) +
       scale_linetype_manual(values = "solid", name = NULL) +
       gggenomes::scale_x_genomic(expand = expansion(mult = c(0.22, 0.03))) +
+      scale_fill_manual(
+        values = stats::setNames(colours, classes),
+        breaks = drawn_classes,
+        name = NULL
+      ) +
+      guides(
+        fill = guide_legend(override.aes = list(linewidth = 0.4), order = 1),
+        linetype = guide_legend(order = 2)
+      ) +
+      scale_y_continuous(expand = expansion(add = c(0.68, 0.86))) +
+      coord_cartesian(clip = "off") +
+      labs(x = NULL, y = NULL) +
+      gggenomes::theme_gggenomes_clean(base_family = font, base_size = TEXT_PT) +
+      # 完成済みの theme は scale bar の設定を消すので、その後に足す
       gggenomes::axis_scalebar(
         length = 0.12,
         just = "left",
@@ -191,26 +206,6 @@ plot_synteny <- function(
         linewidth = 0.7,
         tick_height = unit(1.2, "mm")
       ) +
-      scale_fill_manual(
-        values = stats::setNames(colours, classes),
-        breaks = drawn_classes,
-        name = NULL
-      ) +
-      # 塗りの白い遺伝子だけ黒枠にして、対応のある遺伝子と見分けられるようにする
-      scale_colour_manual(
-        values = stats::setNames(c(colours[1], "#000000", colours[3]), classes),
-        breaks = drawn_classes,
-        name = NULL
-      ) +
-      guides(
-        fill = guide_legend(override.aes = list(linewidth = 0.4), order = 1),
-        colour = guide_legend(order = 1),
-        linetype = guide_legend(order = 2)
-      ) +
-      scale_y_continuous(expand = expansion(add = c(0.68, 0.86))) +
-      coord_cartesian(clip = "off") +
-      labs(x = NULL, y = NULL) +
-      gggenomes::theme_gggenomes_clean(base_family = font, base_size = TEXT_PT) +
       theme(
         text = element_text(family = font, colour = "black"),
         axis.line.x = element_blank(),
@@ -289,8 +284,8 @@ ribbon_table <- function(shown, pairs, focal, ribbon_colour, focal_colour) {
   array_spans <- shown |>
     filter(!is.na(array)) |>
     mutate(
-      array_start = min(start),
-      array_end = max(end),
+      array_start = min_or_na(start),
+      array_end = max_or_na(end),
       .by = c(track, array)
     ) |>
     select("track", "gene", "array_start", "array_end")
@@ -376,6 +371,9 @@ gene_table <- function(shown, pairs, focal, shorten, focal_colour) {
     )
 }
 
+# 名前に含まれる ' を、plotmath の文字列の終わりと解釈させない
+plotmath_string <- function(x) encodeString(unname(x), quote = "'")
+
 seq_table <- function(shown, labels) {
   shown |>
     summarise(
@@ -395,8 +393,8 @@ seq_table <- function(shown, labels) {
       # 学名だけをイタリックにし、(1) などは立体のままにする（plotmath）
       name = if_else(
         genome %in% names(labels),
-        str_c("italic('", unname(labels[genome]), "')"),
-        str_c("'", genome, "'")
+        str_c("italic(", plotmath_string(c(character(), labels)[genome]), ")"),
+        plotmath_string(genome)
       ),
       name = str_c(name, "*'", copy, "'"),
       chr_label = str_remove(chr, str_c("^", fixed(genome), "_")),
