@@ -80,7 +80,7 @@ collinear な領域が見つからない場合は警告が出て、一覧は指�
 
 ### 戻り値
 
-`plot_synteny()` に渡すオブジェクトです。表示すると一覧が出ます。一覧は `found$regions` で data frame としても取り出せ、領域ごとに1行です。1行目は指定した領域で、値が入るのは `region` と `genome` だけです。2行目からは collinear な領域が上位から順に並びます。
+`plot_synteny()` に渡すオブジェクトです。遺伝子とリボンの描画に使う `parse_MCScanX()` の結果も入っていますが、表示すると領域の一覧だけが出ます。一覧は `found$regions` で data frame としても取り出せ、領域ごとに1行です。1行目は指定した領域で、値が入るのは `region` と `genome` だけです。2行目からは collinear な領域が上位から順に並びます。
 
 | 列 | 意味 |
 |---|---|
@@ -91,7 +91,7 @@ collinear な領域が見つからない場合は警告が出て、一覧は指�
 | `has_focus` | 指定した遺伝子の相手がこの領域にある場合は `TRUE`。領域を指定した場合は `NA` |
 | `orientation` | 指定した領域と同じ向きに並ぶ場合は `plus`、逆向きの場合は `minus` |
 | `max_block_pairs` | 関係する MCScanX の block のうち、最大のもののペアの数 |
-| `blocks` | 関係する MCScanX の block の番号 |
+| `blocks` | 関係する MCScanX の block の番号。複数の block に現れるペアについては、最大の block の番号だけを載せます |
 
 ## plot_synteny()
 

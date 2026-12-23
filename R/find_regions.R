@@ -19,9 +19,26 @@
 #'   entirely in it are used. A gene ID stands for the region around that gene.
 #' @param flank Number of genes on each side when `region` is a gene ID.
 #'
-#' @return An object for [plot_synteny()]. Printing it shows `regions`, a data frame
-#'   with one row per region: the given region in the first row, then the regions
-#'   collinear with it, best first.
+#' @return An object for [plot_synteny()]. It also holds `syn`, from which the genes
+#'   and ribbons are drawn, but printing it shows only the list of regions. For a
+#'   result called `found`, the list is the data frame `found$regions`, with one row
+#'   per region: the given region in the first row, with only `region` and `genome`
+#'   filled in, then the regions collinear with it, best first. The columns are
+#'   \describe{
+#'     \item{`region`}{The region as `chromosome:start-end`.}
+#'     \item{`genome`}{Genome.}
+#'     \item{`n_genes`}{Number of genes in the given region that have a partner in
+#'       this region.}
+#'     \item{`n_partners`}{Number of partner genes in this region.}
+#'     \item{`has_focus`}{`TRUE` if the given gene has a partner here. `NA` if a
+#'       region was given.}
+#'     \item{`orientation`}{`plus` if the region runs in the same direction as the
+#'       given region, `minus` if it is reversed.}
+#'     \item{`max_block_pairs`}{Number of pairs in the largest MCScanX block
+#'       involved.}
+#'     \item{`blocks`}{Numbers of the MCScanX blocks involved. For a pair found in
+#'       several blocks, only the largest is listed.}
+#'   }
 #' @export
 #' @examples
 #' dir <- system.file("extdata", package = "MCScanX.gggenomes")

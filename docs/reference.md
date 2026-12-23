@@ -80,7 +80,7 @@ If no region is collinear with it, you get a warning and only the region you gav
 
 ### Return value
 
-An object to give to `plot_synteny()`. Printing it shows the list, which is also available as the data frame `found$regions`. It has one row per region. The first row is the region you gave, and only `region` and `genome` are filled in. The other rows are the regions collinear with it, best first.
+An object to give to `plot_synteny()`. It also holds the result of `parse_MCScanX()`, from which the genes and ribbons are drawn, but printing it shows only the list of regions. The list is also available as the data frame `found$regions`, with one row per region. The first row is the region you gave, and only `region` and `genome` are filled in. The other rows are the regions collinear with it, best first.
 
 | Column | Meaning |
 |---|---|
@@ -91,7 +91,7 @@ An object to give to `plot_synteny()`. Printing it shows the list, which is also
 | `has_focus` | `TRUE` if the gene you gave has a partner here. `NA` if you gave a region |
 | `orientation` | `plus` if the region runs in the same direction as the region you gave, `minus` if it is reversed |
 | `max_block_pairs` | Number of pairs in the largest MCScanX block involved |
-| `blocks` | Numbers of the MCScanX blocks involved |
+| `blocks` | Numbers of the MCScanX blocks involved. For a pair found in several blocks, only the largest is listed |
 
 ## plot_synteny()
 
