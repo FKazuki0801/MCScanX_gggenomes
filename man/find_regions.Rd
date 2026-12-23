@@ -2,41 +2,39 @@
 % Please edit documentation in R/find_regions.R
 \name{find_regions}
 \alias{find_regions}
-\title{Find the regions collinear with a focal gene or region}
+\title{Find the regions collinear with a region}
 \usage{
-find_regions(syn, focus, tracks, flank = 10, max_gap = 50)
+find_regions(syn, region, flank = 10, max_gap = 50)
 }
 \arguments{
 \item{syn}{Result of [parse_MCScanX()].}
 
-\item{focus}{A gene ID, or a region such as `"spA_Chr1:10000-50000"`.}
+\item{region}{A region such as `"spA_Chr1:10000-50000"`. Only genes that lie
+entirely in it are used. A gene ID stands for the region around that gene.}
 
-\item{tracks}{Number of regions to draw per genome, named by genome and in the
-order from top to bottom, e.g. `c(spB = 1, spA = 1)`. The genome of the
-focus must be included; its first region is the focus itself, further ones
-are paralogous regions.}
-
-\item{flank}{Number of genes added on each side of the focus.}
+\item{flank}{Number of genes on each side when `region` is a gene ID.}
 
 \item{max_gap}{Partner genes further apart than this number of genes are
-separate regions. Also the largest number of genes by which each side of the
-focal range is extended beyond `flank`.}
+separate regions.}
 }
 \value{
-A list for [plot_synteny()]: `focus`, `candidates` (all partner
-  regions found, best first within each genome), `regions` (those to draw),
-  `genes` (genes in them) and `pairs` (collinear pairs between them).
+An object for [plot_synteny()]. Printing it shows `regions`, a data frame
+  with one row per region: the given region in the first row, then the regions
+  collinear with it, best first.
 }
 \description{
-Takes the genes around the focus, looks up their collinear partners and groups
-the partners into regions. The focal range is then extended outwards, by up to
-`max_gap` genes on each side, until both ends are genes collinear with a region
-that is drawn. If there is no such gene, a warning is given.
+Looks up the collinear partners of the genes in a region in all genomes and
+groups them into regions. The result is a numbered list of regions, from which
+[plot_synteny()] draws those you choose.
 }
 \details{
-Regions are ranked by the number of focal genes with a partner in them. The
-first one is not necessarily orthologous: blocks left by old whole-genome
-duplications are collinear, too. Compare the ranks in `candidates`.
+The regions found are not whole MCScanX blocks. They cover only the partners of
+the genes in the given region, and neighbouring pieces of several blocks are
+joined.
+
+Regions are ranked by the number of genes with a partner in them. The first one
+is not necessarily orthologous: blocks left by old whole-genome duplications
+are collinear, too. Compare `n_genes` and `has_focus`.
 }
 \examples{
 dir <- system.file("extdata", package = "MCScanX.gggenomes")
@@ -44,6 +42,5 @@ syn <- parse_MCScanX(
   file.path(dir, "example"),
   out = file.path(tempdir(), "example")
 )
-reg <- find_regions(syn, "spA_g012", c(spB = 1, spA = 1, spC = 1), flank = 4)
-reg$candidates
+find_regions(syn, "spA_g012", flank = 4)
 }

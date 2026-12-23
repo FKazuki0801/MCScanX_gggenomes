@@ -4,7 +4,9 @@ syn <- suppressMessages(parse_MCScanX(
   file.path(dir, "example"),
   out = out
 ))
-tracks <- c(spB = 1, spA = 1, spC = 1)
+found <- find_regions(syn, "spA_g012", flank = 8)
+# 上から spB、spA（注目領域）、spC
+show <- match(c("spB", "spA", "spC"), found$regions$genome)
 
 # 例のファイルを書き換えて試すための、一時フォルダのコピー
 local_example <- function(env = parent.frame()) {
@@ -57,55 +59,7 @@ test_that("parse_MCScanX() stops at truncated or mismatched files and writes not
   expect_length(Sys.glob(paste0(prefix, "_*")), 0)
 })
 
-test_that("find_regions() orders the tracks and flips the reversed region", {
-  reg <- find_regions(syn, "spA_g012", tracks, flank = 4)
-  expect_equal(reg$regions$genome, names(tracks))
-  expect_equal(reg$regions$flip, c(FALSE, FALSE, TRUE))
-})
-
-test_that("the focal range ends at collinear genes", {
-  # 7 +/- 2 は 5 番（相手なし）で終わるので、4 番まで広がる
-  reg <- find_regions(syn, "spA_g007", tracks, flank = 2)
-  expect_equal(range(reg$genes$order[reg$genes$genome == "spA"]), c(4, 9))
-})
-
-test_that("a region and a gene focus select the same genes", {
-  g <- syn$genes[syn$genes$gene == "spA_g008", ]
-  by_region <- find_regions(syn, paste0(g$chr, ":", g$start, "-", g$end), tracks, flank = 3)
-  by_gene <- find_regions(syn, "spA_g008", tracks, flank = 3)
-  expect_equal(by_region$genes, by_gene$genes)
-})
-
-test_that("find_regions() rejects a wrong focus or wrong tracks", {
-  expect_error(find_regions(syn, "no_such_gene", tracks), "no gene matches")
-  expect_error(find_regions(syn, "spA_g008", c(spB = 1)), "genome of the focus")
-  expect_error(find_regions(syn, "spA_g008", c(spX = 1)), "unknown genome")
-})
-
-test_that("focal partners, tandem copies and genes without a partner are told apart", {
-  reg <- find_regions(syn, "spA_g012", tracks, flank = 8)
-  focal <- focal_partners(reg$genes, reg$pairs, reg$focus)
-  expect_setequal(focal$gene, c("spA_g012", "spB_g012", "spC_g019"))
-  genes <- gene_table(reg$genes, reg$pairs, focal, identity, "red")
-  priority <- setNames(genes$priority, genes$feat_id)
-  expect_equal(unname(priority[c("spA_g012", "spA_g011", "spA_g005")]), 1:3)
-})
-
-test_that("colliding short names fall back to the full ID", {
-  reg <- find_regions(syn, "spA_g008", tracks, flank = 2)
-  genes <- gene_table(reg$genes, reg$pairs, reg$genes[0, c("track", "gene")], \(x) "same", "red")
-  expect_equal(genes$short_id, genes$feat_id)
-})
-
-test_that("plot_synteny() returns a ggplot that can be saved", {
-  reg <- find_regions(syn, "spA_g012", tracks, flank = 4)
-  p <- plot_synteny(reg, labels = c(spA = "Species a"), font = "sans")
-  expect_s3_class(p, "ggplot")
-  pdf <- withr::local_tempfile(fileext = ".pdf")
-  expect_no_error(ggplot2::ggsave(pdf, p, width = 330, height = 203, units = "mm"))
-})
-
-# 染色体ごとの遺伝子数と、ペア（相手の染色体、注目側の順位、相手側の順位）から作る小さなデータ
+# 染色体ごとの遺伝子数と、ペア（block、両側の染色体と順位、向き）から作る小さなデータ
 toy_syn <- function(n, pairs) {
   genes <- tibble::tibble(chr = rep(names(n), n), order = sequence(n)) |>
     dplyr::mutate(
@@ -116,11 +70,11 @@ toy_syn <- function(n, pairs) {
       array = NA_integer_
     )
   links <- tibble::tibble(
-    block = 0L,
-    block_pairs = nrow(pairs),
-    orientation = "plus",
-    gene1 = paste0("spA1_", pairs$a),
-    gene2 = paste0(pairs$chr, "_", pairs$b)
+    block = pairs$block,
+    block_pairs = as.integer(ave(pairs$block, pairs$block, FUN = length)),
+    orientation = pairs$orientation,
+    gene1 = paste0(pairs$chr1, "_", pairs$i1),
+    gene2 = paste0(pairs$chr2, "_", pairs$i2)
   )
   list(
     genes = genes,
@@ -128,70 +82,166 @@ toy_syn <- function(n, pairs) {
   )
 }
 
-test_that("the focal range is not extended by more than max_gap", {
-  # 1 番は遠くにあるが、相手は注目領域の相手のすぐ隣にある
-  pairs <- data.frame(a = c(1, 296:304), chr = "spB1", b = c(95, 96:104))
-  far <- toy_syn(c(spA1 = 400, spB1 = 200), pairs)
-  expect_warning(
-    reg <- find_regions(far, "spA1_300", c(spB = 1, spA = 1), flank = 10),
-    "within max_gap"
-  )
-  expect_equal(range(reg$genes$order[reg$genes$genome == "spA"]), c(290, 310))
-  expect_warning(
-    find_regions(far, "spA1_300", c(spB = 1, spA = 1), flank = 4),
-    NA
-  )
+toy_block <- function(block, chr1, i1, chr2, i2, orientation = "plus") {
+  data.frame(block, chr1, i1, chr2, i2, orientation)
+}
+
+test_that("find_regions() lists the given region first, then its partner regions", {
+  expect_equal(found$regions$genome[1], "spA")
+  expect_setequal(found$regions$genome[-1], c("spB", "spC"))
+  # spA の 4-20 番のうち、相手がないのは 5、11、20 番
+  expect_equal(found$regions$n_genes, c(NA, 14, 14))
+  expect_equal(found$regions$has_focus, c(NA, TRUE, TRUE))
+  expect_equal(found$regions$orientation[match(c("spB", "spC"), found$regions$genome)], c("plus", "minus"))
+  g <- syn$genes[syn$genes$genome == "spA" & syn$genes$order %in% 4:20, ]
+  expect_equal(found$regions$region[1], paste0("spA_Chr1:", min(g$start), "-", max(g$end)))
 })
 
-test_that("the focal range ends at partners of the drawn region when the ranks change", {
-  # flank の範囲では spB1 が 1 位だが、範囲を広げると spB2 が 1 位になる
-  pairs <- rbind(
-    data.frame(a = c(40, 46:50, 56), chr = "spB1", b = 101:107),
-    data.frame(a = c(39, 41:44, 51:54, 57), chr = "spB2", b = 101:110)
-  )
-  swap <- toy_syn(c(spA1 = 100, spB1 = 200, spB2 = 200), pairs)
-  expect_no_warning(
-    reg <- find_regions(swap, "spA1_50", c(spB = 1, spA = 1), flank = 5)
-  )
-  expect_equal(reg$regions$chr, c("spB2", "spA1"))
-  focal_track <- reg$genes[reg$genes$genome == "spA", ]
-  expect_equal(range(focal_track$order), c(39, 57))
-  expect_true(all(c("spA1_39", "spA1_57") %in% reg$pairs$gene2))
+test_that("the regions are printed in full on a narrow screen", {
+  withr::local_options(width = 40)
+  printed <- paste(capture.output(print(found)), collapse = "\n")
+  for (region in found$regions$region) expect_match(printed, region, fixed = TRUE)
 })
 
-test_that("a focus without any partner gives only the package's own warnings", {
-  alone <- toy_syn(c(spA1 = 50, spB1 = 50), data.frame(a = 1, chr = "spB1", b = 1))
-  warnings <- capture_warnings({
-    reg <- find_regions(alone, "spA1_30", c(spB = 1, spA = 1), flank = 3)
-    plot_synteny(reg, font = "sans")
-  })
-  expect_match(warnings, "within max_gap|fewer regions", all = TRUE)
-  expect_equal(nrow(reg$candidates), 0)
+test_that("a region is used as given, and a gene ID stands for the region around it", {
+  again <- find_regions(syn, found$regions$region[1])
+  expect_equal(again$regions$region, found$regions$region)
+  expect_equal(again$regions$n_genes, found$regions$n_genes)
+  expect_equal(again$regions$has_focus, c(NA, NA, NA))
+
+  g <- syn$genes[syn$genes$genome == "spA", ]
+  # 3 番の途中から 8 番の途中までなので、使うのは 4-7 番（5 番には相手がない）
+  bounds <- format(c(g$end[3] - 1, g$start[8] + 1), big.mark = ",", trim = TRUE)
+  cut_off <- find_regions(syn, paste0("spA_Chr1:", bounds[1], "-", bounds[2]))
+  expect_equal(cut_off$regions$region[1], paste0("spA_Chr1:", g$end[3] - 1, "-", g$start[8] + 1))
+  expect_equal(cut_off$regions$n_genes, c(NA, 3, 3))
+  expect_equal(read_tracks(cut_off, 1)$genes$order, 4:7)
+
+  expect_warning(find_regions(syn, found$regions$region[1], flank = 3), "flank is ignored")
 })
 
-test_that("find_regions() rejects more than one focus", {
-  expect_error(find_regions(syn, c("spA_g008", "spA_g012"), tracks), "single gene ID")
+test_that("regions are split at max_gap and on both sides of the given region, and ranked", {
+  toy <- toy_syn(c(spA1 = 200, spB1 = 200), rbind(
+    toy_block(1L, "spA1", 96:104, "spB1", c(1:4, 60:64)),
+    toy_block(2L, "spA1", 98:100, "spA1", 87:89),
+    toy_block(3L, "spA1", 101:102, "spA1", 108:109)
+  ))
+  one <- find_regions(toy, "spA1_100", flank = 5)
+  expect_equal(one$regions$region, c(
+    "spA1:95000-105500", "spB1:60000-64500", "spB1:1000-4500", "spA1:87000-89500", "spA1:108000-109500"
+  ))
+  expect_equal(one$regions$n_genes, c(NA, 5, 4, 3, 2))
+  joined <- find_regions(toy, "spA1_100", flank = 5, max_gap = 56)
+  expect_equal(joined$regions$region[2], "spB1:1000-64500")
+})
+
+test_that("the orientation follows the genes in the region, not the size of their blocks", {
+  # 領域内の 4 ペアは逆向き。残りの 1 ペアは、ほとんどが領域の外にある大きな block のもの
+  toy <- toy_syn(c(spA1 = 150, spB1 = 150), rbind(
+    toy_block(1L, "spA1", 1:4, "spB1", 14:11, "minus"),
+    toy_block(2L, "spA1", c(5, 101:120), "spB1", c(10, 101:120))
+  ))
+  one <- find_regions(toy, "spA1:1000-5500")
+  expect_equal(one$regions$orientation, c(NA, "minus"))
+  expect_equal(unique(read_tracks(one)$genes$flip), c(FALSE, TRUE))
+})
+
+test_that("a region without any partner gives only the package's own warnings", {
+  alone <- toy_syn(c(spA1 = 50, spB1 = 50), toy_block(1L, "spA1", 1, "spB1", 1))
+  expect_equal(
+    capture_warnings(one <- find_regions(alone, "spA1_30", flank = 3)),
+    "no region is collinear with spA1:27000-33500"
+  )
+  expect_equal(nrow(one$regions), 1)
+  expect_no_warning(plot_synteny(one, font = "sans"))
+})
+
+test_that("find_regions() rejects wrong arguments", {
+  expect_error(find_regions(syn, "no_such_gene"), "no such gene")
+  expect_error(find_regions(syn, "spX_Chr1:1-100"), "no such chromosome")
+  expect_error(find_regions(syn, "spA_Chr1:1-2"), "no whole gene in the region")
+  expect_error(find_regions(syn, c("spA_g008", "spA_g012")), "single region or gene ID")
+  expect_error(find_regions(syn, "spA_g008", c(spB = 1, spA = 1)), "flank must be")
+  expect_error(find_regions(syn, "spA_g008", flank = -1), "flank must be")
+})
+
+test_that("tracks are the chosen regions in the chosen order", {
+  tracks <- read_tracks(found, show)
+  one_per_track <- dplyr::distinct(tracks$genes, track, genome, flip)
+  expect_equal(one_per_track$genome, c("spB", "spA", "spC"))
+  expect_equal(one_per_track$flip, c(FALSE, FALSE, TRUE))
+  expect_equal(unique(read_tracks(found)$genes$genome), found$regions$genome)
+  # 注目遺伝子のあるトラックを基準に、左右の向きを決める
+  reversed <- read_tracks(found, show, focus = "spC_g019")
+  expect_equal(unique(reversed$genes$flip[reversed$genes$genome == "spA"]), TRUE)
+  expect_equal(unique(reversed$genes$flip[reversed$genes$genome == "spC"]), FALSE)
+})
+
+test_that("a track without a direct link to the focus is turned by way of another track", {
+  toy <- toy_syn(c(spA1 = 20, spB1 = 20, spC1 = 20), rbind(
+    toy_block(1L, "spA1", 1:9, "spB1", 9:1, "minus"),
+    toy_block(2L, "spB1", 1:9, "spC1", 9:1, "minus")
+  ))
+  # spB から探すと spA と spC が見つかるが、spA と spC の間に直接のペアはない
+  one <- find_regions(toy, "spB1:1-9500")
+  show <- match(c("spC", "spB", "spA"), one$regions$genome)
+  tracks <- read_tracks(one, show, focus = "spA1_5")
+  expect_equal(dplyr::distinct(tracks$genes, track, flip)$flip, c(FALSE, TRUE, FALSE))
+})
+
+test_that("plot_synteny() draws only what find_regions() lists", {
+  expect_error(plot_synteny(syn), "result of find_regions")
+  expect_error(plot_synteny(found, 4), "region numbers")
+  expect_error(plot_synteny(found, 0), "region numbers")
+  expect_error(plot_synteny(found, c(1, 1)), "region numbers")
+  expect_error(plot_synteny(found, "spA_Chr1:1-100"), "region numbers")
+  expect_error(plot_synteny(found, focus = "no_such_gene"), "no such gene")
+  expect_warning(plot_synteny(found, show[1], font = "sans"), "not in the regions shown")
+})
+
+test_that("focal partners, tandem copies and genes without a partner are told apart", {
+  tracks <- read_tracks(found, show)
+  focal <- focal_partners(tracks$genes, tracks$pairs, found$focus)
+  expect_setequal(focal$gene, c("spA_g012", "spB_g012", "spC_g019"))
+  genes <- gene_table(tracks$genes, tracks$pairs, focal, identity, "red")
+  priority <- setNames(genes$priority, genes$feat_id)
+  expect_equal(unname(priority[c("spA_g012", "spA_g011", "spA_g005")]), 1:3)
+})
+
+test_that("colliding short names fall back to the full ID", {
+  tracks <- read_tracks(found, show)
+  genes <- gene_table(tracks$genes, tracks$pairs, tracks$genes[0, c("track", "gene")], \(x) "same", "red")
+  expect_equal(genes$short_id, genes$feat_id)
+})
+
+save_plot <- function(p) {
+  pdf <- withr::local_tempfile(fileext = ".pdf")
+  ggplot2::ggsave(pdf, p, width = 330, height = 203, units = "mm")
+}
+
+test_that("plot_synteny() returns a ggplot that can be saved, with or without a focus", {
+  p <- plot_synteny(found, show, labels = c(spA = "Species a"), font = "sans")
+  expect_s3_class(p, "ggplot")
+  expect_no_error(save_plot(p))
+  expect_no_error(save_plot(plot_synteny(found, show, focus = NULL, font = "sans")))
+  expect_no_error(save_plot(plot_synteny(found, 1, font = "sans")))
 })
 
 test_that("labels may contain quotes and backslashes", {
-  reg <- find_regions(syn, "spA_g012", tracks, flank = 4)
-  p <- plot_synteny(reg, labels = c(spA = "S. a 'x' \\ y"), font = "sans")
-  pdf <- withr::local_tempfile(fileext = ".pdf")
-  expect_no_error(ggplot2::ggsave(pdf, p, width = 330, height = 203, units = "mm"))
+  p <- plot_synteny(found, show, labels = c(spA = "S. a 'x' \\ y"), font = "sans")
+  expect_no_error(save_plot(p))
 })
 
 test_that("the scale bar uses the chosen font", {
-  reg <- find_regions(syn, "spA_g012", tracks, flank = 4)
-  p <- plot_synteny(reg, font = "serif")
+  p <- plot_synteny(found, show, font = "serif")
   expect_equal(p$theme$gggenomes.scalebar.text$family, "serif")
 })
 
 test_that("every gene has a black outline", {
-  reg <- find_regions(syn, "spA_g012", tracks, flank = 4)
-  p <- plot_synteny(reg, font = "sans")
+  p <- plot_synteny(found, show, font = "sans")
   is_gene <- vapply(p$layers, \(layer) inherits(layer$geom, "GeomGene"), logical(1))
   expect_equal(sum(is_gene), 1)
   drawn <- ggplot2::layer_data(p, which(is_gene))
-  expect_equal(nrow(drawn), nrow(reg$genes))
+  expect_equal(nrow(drawn), nrow(read_tracks(found, show)$genes))
   expect_equal(unique(drawn$colour), "black")
 })

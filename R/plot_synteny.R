@@ -1,7 +1,7 @@
-#' Draw the collinear regions
+#' Draw collinear regions
 #'
-#' All tracks share one physical scale, so gene lengths and distances can be
-#' compared between them.
+#' Draws regions listed by [find_regions()], one track each. All tracks share one
+#' physical scale, so gene lengths and distances can be compared between them.
 #'
 #' * Filled genes have a collinear partner in another track that is drawn.
 #' * White genes, marked with `*`, have none there; they may still have homologs
@@ -10,13 +10,18 @@
 #' * A black line joins the names of tandem duplicates, and one ribbon spans the
 #'   whole array.
 #' * "(rev.)" marks regions drawn right to left because they run opposite to the
-#'   focus. This alone does not show an inversion.
+#'   region with the focal gene, or to the top one if there is none. This alone
+#'   does not show an inversion.
 #'
 #' The gene names are spaced for a figure 330 mm wide. A good height is
 #' 99 mm + 44 mm for two tracks, and 99 mm + 52 mm per gap between tracks for
 #' more. Save with `ggsave(device = cairo_pdf)` to embed the font.
 #'
-#' @param regions Result of [find_regions()].
+#' @param found Result of [find_regions()].
+#' @param show Numbers of the regions to draw, from top to bottom, as printed in
+#'   `found`. By default all of them.
+#' @param focus ID of the gene to highlight together with its partners. By default
+#'   the gene given to [find_regions()]; `NULL` highlights none.
 #' @param labels Species names by genome, drawn in italics, e.g.
 #'   `c(spA = "Species a")`. Other genomes keep their own name, upright.
 #' @param shorten Function that shortens gene IDs for display. IDs that would
@@ -35,10 +40,18 @@
 #'   file.path(dir, "example"),
 #'   out = file.path(tempdir(), "example")
 #' )
-#' reg <- find_regions(syn, "spA_g012", c(spB = 1, spA = 1, spC = 1), flank = 4)
-#' plot_synteny(reg, labels = c(spA = "Species a"), font = "sans")
+#' found <- find_regions(syn, "spA_g012", flank = 4)
+#' found
+#' plot_synteny(
+#'   found,
+#'   show = c(2, 1, 3),
+#'   labels = c(spA = "Species a"),
+#'   font = "sans"
+#' )
 plot_synteny <- function(
-  regions,
+  found,
+  show = seq_len(nrow(found$regions)),
+  focus = found$focus,
   labels = NULL,
   shorten = identity,
   # Paul Tol "vibrant" / "light" https://sronpersonalpages.nl/~pault/
@@ -47,18 +60,23 @@ plot_synteny <- function(
   curve = 5,
   font = "Helvetica Neue"
 ) {
-  shown <- regions$genes
-  focal <- focal_partners(shown, regions$pairs, regions$focus)
-  ribbons <- ribbon_table(shown, regions$pairs, focal, ribbon_colour, colours[3])
-  genes <- gene_table(shown, regions$pairs, focal, shorten, colours[3])
+  tracks <- read_tracks(found, show, focus)
+  shown <- tracks$genes
+  pairs <- tracks$pairs
+  warn_overlaps(shown)
+  if (!is.null(focus) && !focus %in% shown$gene) {
+    warning("the focal gene is not in the regions shown: ", focus, call. = FALSE)
+  }
+  focal <- focal_partners(shown, pairs, focus)
+  ribbons <- ribbon_table(shown, pairs, focal, ribbon_colour, colours[3])
+  genes <- gene_table(shown, pairs, focal, shorten, colours[3])
 
   classes <- c(
     "Collinear with another shown track",
     "No collinear link to shown tracks (*)",
     str_c(
-      "Focal gene (",
-      shorten(regions$focus),
-      ")",
+      "Focal gene",
+      if (!is.null(focus)) str_c(" (", shorten(focus), ")"),
       if (nrow(focal) > 1) " & collinear partners"
     )
   )
@@ -230,11 +248,111 @@ spread <- function(x, gap) {
   stats::isoreg(x - i)$yf + i
 }
 
+# 一覧から選ばれた領域を上から順に 1 トラックずつとし、その中の遺伝子と、トラックの間のペアを取り出す
+read_tracks <- function(
+  found,
+  show = seq_len(nrow(found$regions)),
+  focus = found$focus
+) {
+  stopifnot(
+    "the first argument must be a result of find_regions()" =
+      inherits(found, "found_regions"),
+    "show must be different region numbers from the list in found" =
+      length(show) > 0 &&
+        all(show %in% seq_len(nrow(found$regions))) &&
+        !anyDuplicated(show),
+    "focus must be a single gene ID" = is.null(focus) || is_string(focus)
+  )
+  syn <- found$syn
+  if (!is.null(focus) && !focus %in% syn$genes$gene) {
+    stop("no such gene: ", focus, call. = FALSE)
+  }
+  shown <- lapply(found$regions$region[show], \(region) genes_in(syn$genes, region)) |>
+    bind_rows(.id = "track") |>
+    mutate(track = as.integer(track)) |>
+    arrange(track, start, end)
+
+  pairs <- pairs_between_tracks(shown, syn$links)
+  # 左から右へ描く基準は、注目遺伝子のある領域。なければ一番上の領域
+  reference <- coalesce(shown$track[shown$gene %in% focus][1], 1L)
+  flip <- flipped_tracks(pairs, length(show), reference)
+  list(
+    genes = mutate(shown, flip = flip[track]),
+    pairs = mutate(pairs, flip = flip[track], flip2 = flip[track2])
+  )
+}
+
+pairs_between_tracks <- function(shown, links) {
+  position <- select(shown, "gene", "track", "order", "start", "end")
+  links |>
+    inner_join(
+      position,
+      by = c(gene1 = "gene"),
+      relationship = "many-to-many"
+    ) |>
+    inner_join(
+      position,
+      by = c(gene2 = "gene"),
+      suffix = c("", "2"),
+      relationship = "many-to-many"
+    ) |>
+    filter(track < track2)
+}
+
+# 基準のトラックと逆向きに並ぶトラックは左右を反転して描き、リボンの交差を減らす
+# 基準と直接のペアがないトラックは、向きが決まったトラックのうちペアの多いものに合わせる
+flipped_tracks <- function(pairs, n_tracks, reference) {
+  votes <- pairs |>
+    summarise(
+      n_pairs = n(),
+      opposite = runs_opposite(order, order2, orientation),
+      .by = c(track, track2)
+    )
+  votes <- bind_rows(votes, rename(votes, track = "track2", track2 = "track"))
+  flip <- rep(NA, n_tracks)
+  flip[reference] <- FALSE
+  repeat {
+    nearest <- votes |>
+      filter(!is.na(flip[track]), is.na(flip[track2])) |>
+      arrange(track != reference, desc(n_pairs)) |>
+      slice_head(n = 1)
+    if (nrow(nearest) == 0) {
+      return(coalesce(flip, FALSE))
+    }
+    flip[nearest$track2] <- xor(flip[nearest$track], nearest$opposite)
+  }
+}
+
+# 入れ子や大きな重なり（遺伝子予測の誤りや代替転写産物の混入）は、図では重なって見えにくいので警告する
+warn_overlaps <- function(shown) {
+  overlaps <- shown |>
+    mutate(
+      len = end - start + 1,
+      longest = lag(match(cummax(end), end)),
+      pair = str_c(gene[longest], " / ", gene),
+      overlap = end[longest] - start + 1,
+      shorter = pmin(len, len[longest]),
+      .by = track
+    ) |>
+    filter(overlap > 0.5 * shorter)
+  if (nrow(overlaps) > 0) {
+    warning(
+      "overlapping genes (>50% of shorter gene): ",
+      str_flatten_comma(overlaps$pair),
+      call. = FALSE
+    )
+  }
+}
+
+# タンデム重複やリボンが 1 つもないとき、空のベクトルで評価される min() と max() の警告を避ける
+min_or_na <- function(x) if (length(x) > 0) min(x) else x[NA_integer_]
+max_or_na <- function(x) if (length(x) > 0) max(x) else x[NA_integer_]
+
 # 上位ヒット数の上限などで遠縁種との直接ペアが落ちることがあるため、注目トラックから上下方向へ単調にペアをたどり、
 # 折り返しで隣接パラログを巻き込まずに、注目遺伝子とつながる遺伝子を拾う
 focal_partners <- function(shown, pairs, focus) {
   start <- shown |>
-    filter(gene == focus) |>
+    filter(gene %in% focus) |>
     select("track", "gene")
   edges <- select(pairs, "track", "gene1", "track2", "gene2")
   upwards <- rename(

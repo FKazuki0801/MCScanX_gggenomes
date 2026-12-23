@@ -2,10 +2,12 @@
 % Please edit documentation in R/plot_synteny.R
 \name{plot_synteny}
 \alias{plot_synteny}
-\title{Draw the collinear regions}
+\title{Draw collinear regions}
 \usage{
 plot_synteny(
-  regions,
+  found,
+  show = seq_len(nrow(found$regions)),
+  focus = found$focus,
   labels = NULL,
   shorten = identity,
   colours = c("#009988", "#FFFFFF", "#CC3311"),
@@ -15,7 +17,13 @@ plot_synteny(
 )
 }
 \arguments{
-\item{regions}{Result of [find_regions()].}
+\item{found}{Result of [find_regions()].}
+
+\item{show}{Numbers of the regions to draw, from top to bottom, as printed in
+`found`. By default all of them.}
+
+\item{focus}{ID of the gene to highlight together with its partners. By default
+the gene given to [find_regions()]; `NULL` highlights none.}
 
 \item{labels}{Species names by genome, drawn in italics, e.g.
 `c(spA = "Species a")`. Other genomes keep their own name, upright.}
@@ -36,8 +44,8 @@ the focal gene.}
 A ggplot object.
 }
 \description{
-All tracks share one physical scale, so gene lengths and distances can be
-compared between them.
+Draws regions listed by [find_regions()], one track each. All tracks share one
+physical scale, so gene lengths and distances can be compared between them.
 }
 \details{
 * Filled genes have a collinear partner in another track that is drawn.
@@ -47,7 +55,8 @@ compared between them.
 * A black line joins the names of tandem duplicates, and one ribbon spans the
   whole array.
 * "(rev.)" marks regions drawn right to left because they run opposite to the
-  focus. This alone does not show an inversion.
+  region with the focal gene, or to the top one if there is none. This alone
+  does not show an inversion.
 
 The gene names are spaced for a figure 330 mm wide. A good height is
 99 mm + 44 mm for two tracks, and 99 mm + 52 mm per gap between tracks for
@@ -59,6 +68,12 @@ syn <- parse_MCScanX(
   file.path(dir, "example"),
   out = file.path(tempdir(), "example")
 )
-reg <- find_regions(syn, "spA_g012", c(spB = 1, spA = 1, spC = 1), flank = 4)
-plot_synteny(reg, labels = c(spA = "Species a"), font = "sans")
+found <- find_regions(syn, "spA_g012", flank = 4)
+found
+plot_synteny(
+  found,
+  show = c(2, 1, 3),
+  labels = c(spA = "Species a"),
+  font = "sans"
+)
 }

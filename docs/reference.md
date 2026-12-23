@@ -62,53 +62,47 @@ A list of two tables.
 
 ## find_regions()
 
-Finds the regions that are collinear with a gene or region, and selects those to draw.
+Makes a numbered list of the regions that are collinear with a region, in all genomes. `plot_synteny()` draws from this list.
 
 ```r
-find_regions(syn, focus, tracks, flank = 10, max_gap = 50)
+find_regions(syn, region, flank = 10, max_gap = 50)
 ```
 
 | Argument | Meaning |
 |---|---|
 | `syn` | Result of `parse_MCScanX()` |
-| `focus` | Gene ID, or a region such as `"spA_Chr1:10000-50000"` |
-| `tracks` | Number of regions to draw for each genome, from top to bottom, for example `c(spB = 1, spA = 1)`. The genome of the focus must be included, and its first region is the focus itself |
-| `flank` | Number of genes added on each side of the focus. The range is then extended, by up to `max_gap` genes on each side, until both ends are collinear genes. If there is none, you get a warning |
-| `max_gap` | Partner genes more than this number of genes apart are treated as separate regions. Also the limit on how far each side of the range is extended |
+| `region` | Region such as `"spA_Chr1:10000-50000"`. Only genes that lie entirely in it are used. A gene ID stands for the region around that gene |
+| `flank` | Number of genes to include on each side of the gene. Used only when `region` is a gene ID |
+| `max_gap` | Partner genes more than this number of genes apart are treated as separate regions |
+
+A listed region is not a whole MCScanX block. It covers only the partners of the genes in the region you give, and pieces of several blocks are joined if they are within `max_gap` genes of each other.
+
+If no region is collinear with it, you get a warning and only the region you gave is listed.
 
 ### Return value
 
-A list of five items.
-
-`focus` is the gene or region you gave.
-
-`candidates` has one row per partner region found, including those that are not drawn. Within each genome, the best region comes first.
+An object to give to `plot_synteny()`. Printing it shows the list, which is also available as the data frame `found$regions`. It has one row per region. The first row is the region you gave, and only `region` and `genome` are filled in. The other rows are the regions collinear with it, best first.
 
 | Column | Meaning |
 |---|---|
-| `genome`, `chr` | Genome and chromosome |
-| `n_genes` | Number of genes in the focal range that have a partner in this region. This is the main ranking criterion |
+| `region` | The region as `chromosome:start-end` |
+| `genome` | Genome |
+| `n_genes` | Number of genes in the region you gave that have a partner in this region. This is the main ranking criterion |
 | `n_partners` | Number of partner genes in this region |
-| `has_focus` | `TRUE` if the focal gene has a partner here. Always `FALSE` when the focus is a region |
+| `has_focus` | `TRUE` if the gene you gave has a partner here. `NA` if you gave a region |
+| `orientation` | `plus` if the region runs in the same direction as the region you gave, `minus` if it is reversed |
 | `max_block_pairs` | Number of pairs in the largest MCScanX block involved |
-| `start`, `end` | Range in bp |
-| `from`, `to` | Range as gene ranks (`order`) |
-| `flip` | `TRUE` if the region runs opposite to the focus. It is then drawn right to left |
 | `blocks` | Numbers of the MCScanX blocks involved |
-
-`regions` has one row per region to draw: `genome`, `chr`, `from`, `to`, `flip`, and `track` (1 is the top track).
-
-`genes` has one row per gene in those regions, with the columns of `regions` and of `genes` from `parse_MCScanX()`.
-
-`pairs` has one row per collinear pair between two tracks. `gene1`, `track`, `start`, `end` and `flip` describe the gene in the upper track, and `gene2`, `track2`, `start2`, `end2` and `flip2` the gene in the lower track.
 
 ## plot_synteny()
 
-Draws the regions.
+Draws regions listed by `find_regions()`, one track each.
 
 ```r
 plot_synteny(
-  regions,
+  found,
+  show = seq_len(nrow(found$regions)),
+  focus = found$focus,
   labels = NULL,
   shorten = identity,
   colours = c("#009988", "#FFFFFF", "#CC3311"),
@@ -120,13 +114,17 @@ plot_synteny(
 
 | Argument | Meaning |
 |---|---|
-| `regions` | Result of `find_regions()` |
+| `found` | Result of `find_regions()` |
+| `show` | Numbers of the regions to draw, from top to bottom, for example `c(2, 1, 3)`. By default all of them are drawn |
+| `focus` | ID of the gene to highlight together with its partners. By default the gene you gave to `find_regions()`. `NULL` highlights none |
 | `labels` | Species names by genome, drawn in italics, for example `c(spA = "Species a")`. Other genomes keep their own name |
 | `shorten` | Function that shortens gene IDs in the figure |
 | `colours` | Colours of collinear genes, genes without a partner, and the focal gene, in this order |
 | `ribbon_colour` | Colour of the ribbons |
 | `curve` | Curvature of the ribbons; 0 makes them straight |
 | `font` | Font of all text |
+
+The region with the focal gene is drawn left to right, or the top one if no gene is highlighted. Regions that run opposite to it are drawn right to left.
 
 ### Return value
 

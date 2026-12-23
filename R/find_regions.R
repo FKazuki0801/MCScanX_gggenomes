@@ -1,28 +1,27 @@
-#' Find the regions collinear with a focal gene or region
+#' Find the regions collinear with a region
 #'
-#' Takes the genes around the focus, looks up their collinear partners and groups
-#' the partners into regions. The focal range is then extended outwards, by up to
-#' `max_gap` genes on each side, until both ends are genes collinear with a region
-#' that is drawn. If there is no such gene, a warning is given.
+#' Looks up the collinear partners of the genes in a region in all genomes and
+#' groups them into regions. The result is a numbered list of regions, from which
+#' [plot_synteny()] draws those you choose.
 #'
-#' Regions are ranked by the number of focal genes with a partner in them. The
-#' first one is not necessarily orthologous: blocks left by old whole-genome
-#' duplications are collinear, too. Compare the ranks in `candidates`.
+#' The regions found are not whole MCScanX blocks. They cover only the partners of
+#' the genes in the given region, and neighbouring pieces of several blocks are
+#' joined.
+#'
+#' Regions are ranked by the number of genes with a partner in them. The first one
+#' is not necessarily orthologous: blocks left by old whole-genome duplications
+#' are collinear, too. Compare `n_genes` and `has_focus`.
 #'
 #' @param syn Result of [parse_MCScanX()].
-#' @param focus A gene ID, or a region such as `"spA_Chr1:10000-50000"`.
-#' @param tracks Number of regions to draw per genome, named by genome and in the
-#'   order from top to bottom, e.g. `c(spB = 1, spA = 1)`. The genome of the
-#'   focus must be included; its first region is the focus itself, further ones
-#'   are paralogous regions.
-#' @param flank Number of genes added on each side of the focus.
+#' @param region A region such as `"spA_Chr1:10000-50000"`. Only genes that lie
+#'   entirely in it are used. A gene ID stands for the region around that gene.
+#' @param flank Number of genes on each side when `region` is a gene ID.
 #' @param max_gap Partner genes further apart than this number of genes are
-#'   separate regions. Also the largest number of genes by which each side of the
-#'   focal range is extended beyond `flank`.
+#'   separate regions.
 #'
-#' @return A list for [plot_synteny()]: `focus`, `candidates` (all partner
-#'   regions found, best first within each genome), `regions` (those to draw),
-#'   `genes` (genes in them) and `pairs` (collinear pairs between them).
+#' @return An object for [plot_synteny()]. Printing it shows `regions`, a data frame
+#'   with one row per region: the given region in the first row, then the regions
+#'   collinear with it, best first.
 #' @export
 #' @examples
 #' dir <- system.file("extdata", package = "MCScanX.gggenomes")
@@ -30,218 +29,159 @@
 #'   file.path(dir, "example"),
 #'   out = file.path(tempdir(), "example")
 #' )
-#' reg <- find_regions(syn, "spA_g012", c(spB = 1, spA = 1, spC = 1), flank = 4)
-#' reg$candidates
-find_regions <- function(syn, focus, tracks, flank = 10, max_gap = 50) {
-  genes <- syn$genes
-  links <- syn$links
+#' find_regions(syn, "spA_g012", flank = 4)
+find_regions <- function(syn, region, flank = 10, max_gap = 50) {
   stopifnot(
-    "focus must be a single gene ID or region" = is.character(focus) &&
-      length(focus) == 1,
-    "tracks must be named by genome" = length(tracks) > 0 &&
-      !is.null(names(tracks)),
-    "duplicate genome in tracks" = !anyDuplicated(names(tracks)),
-    "unknown genome in tracks" = all(names(tracks) %in% genes$genome),
-    "tracks must be positive numbers of regions" = all(tracks >= 1),
-    "flank must not be negative" = flank >= 0
+    "region must be a single region or gene ID" = is_string(region),
+    "flank must be a single number of genes, 0 or more" = is_count(flank),
+    "max_gap must be a single number of genes, 0 or more" = is_count(max_gap)
   )
-
-  core <- focal_genes(genes, focus)
-  home <- core$genome[1]
-  stopifnot(
-    "tracks must include the genome of the focus" = home %in% names(tracks)
-  )
-  home_genes <- filter(genes, chr == core$chr[1])
-  window <- filter(
-    home_genes,
-    between(order, min(core$order) - flank, max(core$order) + flank)
-  )
-  # 注目領域そのものが 1 トラックを使う
-  n_partners_drawn <- tracks - (names(tracks) == home)
-  best <- function(candidates) {
-    filter(candidates, row_number() <= n_partners_drawn[genome], .by = genome)
+  focus <- NULL
+  if (region %in% syn$genes$gene) {
+    focus <- region
+    region <- region_around(syn$genes, focus, flank)
+  } else if (is.na(str_match(region, REGION)[1])) {
+    stop("no such gene: ", region, call. = FALSE)
+  } else if (!missing(flank)) {
+    warning("flank is ignored, because region is not a gene ID", call. = FALSE)
   }
 
-  # 図の両端が共線性ペアになるよう、注目範囲を外へ広げる
-  # 広げると領域の順位が入れ替わることがあるので、描く領域と両端が合うまで繰り返す
-  partner_genes <- filter(genes, genome %in% names(tracks))
-  limits <- range(window$order) + c(-max_gap, max_gap)
-  repeat {
-    candidates <- find_candidates(window, links, partner_genes, focus, max_gap)
-    ends <- collinear_ends(
-      window,
-      filter(home_genes, between(order, limits[1], limits[2])),
-      links,
-      genes,
-      best(candidates),
-      max_gap
-    )
-    new <- coalesce(ends, range(window$order))
-    if (all(new == range(window$order))) {
-      break
-    }
-    window <- filter(home_genes, between(order, new[1], new[2]))
-  }
-  if (anyNA(ends)) {
-    warning(
-      "no collinear gene found within max_gap beyond one end of the focus",
-      call. = FALSE
-    )
+  place <- read_region(region)
+  window <- genes_in(syn$genes, region)
+  partners <- partner_regions(window, syn, focus, max_gap)
+  if (nrow(partners) == 0) {
+    warning("no region is collinear with ", region, call. = FALSE)
   }
 
-  regions <- window |>
-    summarise(
-      from = min(order),
-      to = max(order),
-      flip = FALSE,
-      .by = c(genome, chr)
+  regions <- tibble(
+    genome = window$genome[1],
+    chr = place$chr,
+    start = place$start,
+    end = place$end
+  ) |>
+    bind_rows(partners) |>
+    mutate(region = sprintf("%s:%.0f-%.0f", chr, start, end)) |>
+    select(
+      "region",
+      "genome",
+      "n_genes",
+      "n_partners",
+      "has_focus",
+      "orientation",
+      "max_block_pairs",
+      "blocks"
     ) |>
-    bind_rows(select(best(candidates), "genome", "chr", "from", "to", "flip")) |>
-    arrange(match(genome, names(tracks))) |>
-    mutate(track = row_number())
-  if (nrow(regions) < sum(tracks)) {
-    warning("fewer regions found than requested in tracks", call. = FALSE)
-  }
+    # tibble は狭い画面で region を省略して表示し、どの領域か分からなくなる
+    as.data.frame()
 
-  shown <- regions |>
-    inner_join(
-      genes,
-      by = join_by(genome, chr, from <= order, to >= order)
-    ) |>
-    arrange(track, start, end)
-  warn_overlaps(shown)
-
-  list(
-    focus = focus,
-    candidates = candidates,
-    regions = regions,
-    genes = shown,
-    pairs = pairs_between_tracks(shown, links)
+  structure(
+    list(regions = regions, focus = focus, syn = syn),
+    class = "found_regions"
   )
 }
 
-focal_genes <- function(genes, focus) {
-  region <- str_match(focus, "^(.+):([0-9,]+)-([0-9,]+)$")
-  core <- if (is.na(region[1])) {
-    filter(genes, gene == focus)
-  } else {
-    bounds <- sort(as.numeric(str_remove_all(region[3:4], ",")))
-    filter(genes, chr == region[2], end >= bounds[1], start <= bounds[2])
+#' @export
+print.found_regions <- function(x, ...) {
+  print(x$regions, ...)
+  invisible(x)
+}
+
+is_string <- function(x) is.character(x) && length(x) == 1 && !is.na(x)
+is_count <- function(x) is.numeric(x) && length(x) == 1 && !is.na(x) && x >= 0
+
+REGION <- "^(.+):([0-9,]+)-([0-9,]+)$"
+
+read_region <- function(region) {
+  parts <- str_match(region, REGION)
+  bounds <- sort(as.numeric(str_remove_all(parts[3:4], ",")))
+  list(chr = parts[2], start = bounds[1], end = bounds[2])
+}
+
+region_around <- function(genes, gene_id, flank) {
+  centre <- filter(genes, gene == gene_id)
+  around <- filter(
+    genes,
+    chr == centre$chr,
+    between(order, centre$order - flank, centre$order + flank)
+  )
+  sprintf("%s:%.0f-%.0f", centre$chr, min(around$start), max(around$end))
+}
+
+# 領域に完全に収まる遺伝子。端にかかるだけの遺伝子は、指定していない範囲まで描くことになるので除く
+genes_in <- function(genes, region) {
+  place <- read_region(region)
+  if (!place$chr %in% genes$chr) {
+    stop("no such chromosome: ", place$chr, call. = FALSE)
   }
-  if (nrow(core) == 0) {
-    stop("no gene matches the focus: ", focus, call. = FALSE)
+  inside <- filter(
+    genes,
+    chr == place$chr,
+    start >= place$start,
+    end <= place$end
+  )
+  if (nrow(inside) == 0) {
+    stop("no whole gene in the region: ", region, call. = FALSE)
   }
-  core
+  inside
 }
 
 # 逆位やトランスポゾン挿入で block が切れても 1 つの相同領域として描けるよう、相手側の遺伝子順の近さでまとめる
-find_candidates <- function(window, links, partner_genes, focus, max_gap) {
-  links |>
+partner_regions <- function(window, syn, focus, max_gap) {
+  partners <- syn$links |>
     filter(gene1 %in% window$gene, !gene2 %in% window$gene) |>
-    inner_join(partner_genes, by = c(gene2 = "gene")) |>
-    arrange(genome, chr, order) |>
-    # 同じ染色体の重複領域が注目領域の前後にあるとき、注目領域をまたいで 1 つにまとめない
+    inner_join(syn$genes, by = c(gene2 = "gene")) |>
+    mutate(order1 = window$order[match(gene1, window$gene)])
+  if (nrow(partners) == 0) {
+    return(tibble(
+      n_genes = integer(),
+      n_partners = integer(),
+      has_focus = logical(),
+      orientation = character(),
+      max_block_pairs = integer(),
+      blocks = character()
+    ))
+  }
+  partners |>
+    arrange(chr, order) |>
+    # 同じ染色体の重複領域が指定した領域の前後にあるとき、指定した領域をまたいで 1 つにまとめない
     mutate(after = chr == window$chr[1] & order > max(window$order)) |>
     mutate(
       cluster = cumsum(order - lag(order, default = first(order)) > max_gap),
-      .by = c(genome, chr, after)
+      .by = c(chr, after)
     ) |>
     summarise(
+      start = min(start),
+      end = max(end),
       n_genes = n_distinct(gene1),
       n_partners = n_distinct(gene2),
-      has_focus = any(gene1 == focus),
-      max_block_pairs = max_or_na(block_pairs),
-      start = min_or_na(start),
-      end = max_or_na(end),
-      from = min_or_na(order),
-      to = max_or_na(order),
-      # 注目領域と逆向きに並ぶ領域は左右を反転して描き、リボンの交差を減らす
-      # 小さな局所逆位 block に引きずられないよう、親 block のペア数で重みづけして向きを決める
-      flip = sum(block_pairs * (orientation == "minus")) >
-        sum(block_pairs * (orientation == "plus")),
+      has_focus = if (is.null(focus)) NA else any(gene1 == focus),
+      orientation = if_else(
+        runs_opposite(order1, order, orientation),
+        "minus",
+        "plus"
+      ),
+      max_block_pairs = max(block_pairs),
       blocks = str_flatten(sort(unique(block)), ","),
       .by = c(genome, chr, after, cluster)
     ) |>
     # n_genes が同数のときは、注目遺伝子の有無・相手遺伝子数・親 block の大きさ・領域のコンパクトさで順位を決める
     arrange(
-      genome,
       desc(n_genes),
       desc(has_focus),
       desc(n_partners),
       desc(max_block_pairs),
-      to - from,
+      end - start,
       chr,
-      from
-    ) |>
-    select(-"after", -"cluster")
-}
-
-# 相手が 1 つもないとき、summarise() は空のベクトルで評価されるので、min() と max() の警告を避ける
-min_or_na <- function(x) if (length(x) > 0) min(x) else x[NA_integer_]
-max_or_na <- function(x) if (length(x) > 0) max(x) else x[NA_integer_]
-
-# 表示する相手領域（とその前後 max_gap 遺伝子）にペアをもつ遺伝子のうち、注目範囲の端かそのすぐ外にあるものの順位を返す
-# 同じ染色体の遠くにある重複遺伝子まで広がらないよう、home_genes は広げてよい範囲の遺伝子だけにする。なければ NA
-collinear_ends <- function(window, home_genes, links, genes, nearby, max_gap) {
-  anchors <- links |>
-    filter(!gene2 %in% window$gene) |>
-    inner_join(
-      select(home_genes, gene1 = "gene", order1 = "order"),
-      by = "gene1"
-    ) |>
-    inner_join(
-      select(genes, gene2 = "gene", "genome", "chr", "order"),
-      by = "gene2"
-    ) |>
-    inner_join(
-      select(nearby, "genome", "chr", "from", "to"),
-      by = c("genome", "chr"),
-      relationship = "many-to-many"
-    ) |>
-    filter(order >= from - max_gap, order <= to + max_gap) |>
-    pull(order1)
-  old <- range(window$order)
-  c(
-    max_or_na(anchors[anchors <= old[1]]),
-    min_or_na(anchors[anchors >= old[2]])
-  )
-}
-
-# 入れ子や大きな重なり（遺伝子予測の誤りや代替転写産物の混入）は、図では重なって見えにくいので警告する
-warn_overlaps <- function(shown) {
-  overlaps <- shown |>
-    mutate(
-      len = end - start + 1,
-      longest = lag(match(cummax(end), end)),
-      pair = str_c(gene[longest], " / ", gene),
-      overlap = end[longest] - start + 1,
-      shorter = pmin(len, len[longest]),
-      .by = track
-    ) |>
-    filter(overlap > 0.5 * shorter)
-  if (nrow(overlaps) > 0) {
-    warning(
-      "overlapping genes (>50% of shorter gene): ",
-      str_flatten_comma(overlaps$pair),
-      call. = FALSE
+      start
     )
-  }
 }
 
-pairs_between_tracks <- function(shown, links) {
-  position <- select(shown, "gene", "track", "start", "end", "flip")
-  links |>
-    distinct(gene1, gene2) |>
-    inner_join(
-      position,
-      by = c(gene1 = "gene"),
-      relationship = "many-to-many"
-    ) |>
-    inner_join(
-      position,
-      by = c(gene2 = "gene"),
-      suffix = c("", "2"),
-      relationship = "many-to-many"
-    ) |>
-    filter(track < track2)
+# 2 つの領域が逆向きに並ぶか。領域に一部だけかかる大きな block や局所逆位に引きずられないよう、
+# 領域内の遺伝子の並びで決める（Kendall の順位相関の符号）。ペアが 1 つなどで決まらなければ、block の向きに従う
+runs_opposite <- function(order1, order2, orientation) {
+  same <- sum(sign(outer(order1, order1, "-")) * sign(outer(order2, order2, "-")))
+  if (same == 0) {
+    same <- sum(if_else(orientation == "minus", -1, 1))
+  }
+  same < 0
 }

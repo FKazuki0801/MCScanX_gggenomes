@@ -5,7 +5,7 @@
 
 English | [日本語](README.ja.md)
 
-MCScanX.gggenomes is an R package that draws microsynteny from [MCScanX](https://github.com/wyp1125/MCScanX) results. You name a gene or a region, and it finds the collinear regions in the other genomes and draws them gene by gene with [gggenomes](https://github.com/thackl/gggenomes). It is not an official part of MCScanX.
+MCScanX.gggenomes is an R package that draws microsynteny from [MCScanX](https://github.com/wyp1125/MCScanX) results. You give a region or a gene, and it lists the regions collinear with it. The regions you choose are drawn gene by gene with [gggenomes](https://github.com/thackl/gggenomes). It is not an official part of MCScanX.
 
 ## Installation
 
@@ -50,22 +50,24 @@ library(MCScanX.gggenomes)
 dir <- system.file("extdata", package = "MCScanX.gggenomes")
 syn <- parse_MCScanX(file.path(dir, "example"), out = "example")
 
-reg <- find_regions(
-  syn,
-  focus = "spA_g012",
-  tracks = c(spB = 1, spA = 1, spC = 1),
-  flank = 8
-)
-reg$candidates
+# 1. List the collinear regions
+found <- find_regions(syn, region = "spA_g012", flank = 8)
+found
 
-p <- plot_synteny(reg, labels = c(spA = "Species a"))
+# 2. Draw the ones you choose by number, from top to bottom
+p <- plot_synteny(found, show = c(2, 1, 3), labels = c(spA = "Species a"))
 ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203, units = "mm")
 ```
 
-- `focus` is a gene ID or a region such as `"spA_Chr1:10000-50000"`.
-- `tracks` lists the genomes from top to bottom, with the number of regions to draw for each.
-- `flank` is the number of genes added on each side of the focus. The range is then extended, by up to `max_gap` genes on each side, until both ends are collinear genes. If there is none, you get a warning.
-- `reg$candidates` lists all partner regions that were found, best first within each genome.
+`find_regions()` makes a numbered list: the region you give is number 1, followed by every region collinear with it in any genome, best first. How many there are depends on the MCScanX result.
+
+- `region` is a region such as `"spA_Chr1:10000-50000"`, or a gene ID, which stands for the region around that gene.
+- `flank` is the number of genes to include on each side of the gene. It is used only with a gene ID.
+
+`plot_synteny()` draws regions from that list, one track each.
+
+- `show` gives the numbers of the regions to draw, from top to bottom. Without it, all of them are drawn. You can choose several regions of the same genome, for example to compare duplicated regions.
+- If you gave a gene ID to `find_regions()`, that gene is highlighted. `focus` sets another gene, or none with `NULL`.
 - `labels` gives species names, which are drawn in italics.
 - `shorten` takes a function that shortens long gene IDs, for example `shorten = \(id) sub("^rna-", "", id)`.
 
@@ -76,8 +78,8 @@ See the [function reference](docs/reference.md) for all arguments and return val
 ## Reading the figure
 
 - Filled genes have a collinear partner in another track. White genes, marked with `*`, have none in the tracks shown, but may have homologs elsewhere.
-- Collinear genes are not always orthologs. Paralogs from old whole-genome duplications are collinear too, so compare the number of matched genes (`n_genes`) between the top regions in `reg$candidates`.
-- "(rev.)" marks a region that runs opposite to the focus and is drawn right to left. This alone does not show an inversion.
+- Collinear genes are not always orthologs. Paralogs from old whole-genome duplications are collinear too, so compare the number of matched genes (`n_genes`) between the regions listed by `find_regions()`.
+- "(rev.)" marks a region drawn right to left because it runs opposite to the region with the focal gene, or to the top region if no gene is highlighted. This alone does not show an inversion.
 - A black line joins the names of tandem duplicates, and one ribbon covers the whole array.
 
 ## Citation
