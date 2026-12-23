@@ -7,9 +7,11 @@
 
 MCScanX.gggenomes は、[MCScanX](https://github.com/wyp1125/MCScanX) の結果からマイクロシンテニーを描画する R パッケージです。領域や遺伝子を指定すると、collinear な領域を一覧にします。その中から選んだ領域を、[gggenomes](https://github.com/thackl/gggenomes) を用いて遺伝子単位で描画します。MCScanX の公式パッケージではありません。
 
+> **ToDo:** ここに図の例を追加する。
+
 ## インストール
 
-[pak](https://pak.r-lib.org/) を使って GitHub からインストールします。必要な依存パッケージも一緒に入ります。
+R 4.3.0 以上が必要です。[pak](https://pak.r-lib.org/) を使って GitHub からインストールします。必要な依存パッケージも一緒に入ります。
 
 ```r
 # install.packages("pak")
@@ -28,7 +30,19 @@ pak::pak("FKazuki0801/MCScanX_gggenomes")
 | `MCScanX.collinearity` | 必須 | MCScanX が検出した collinear block |
 | `MCScanX.tandem` | タンデム重複に印を付けるときだけ | タンデム重複のペア。`-a` を指定せずに MCScanX を実行すると、MCScanX が書き出します。ファイルがなければ警告が出て、印のない図になります |
 
-ゲノム名は、染色体名から末尾の番号と `_Chr` を除いたものです。`spA_Chr01` は `spA` に、`Sa01` は `Sa` に属します。
+### ゲノム名
+
+ゲノム名は、染色体名から末尾の番号と `_Chr` を除いたものです。
+
+| 染色体名 | ゲノム名 |
+|---|---|
+| `spA_Chr01` | `spA` |
+| `Sa01` | `Sa` |
+| `Chr1` | `Chr` |
+| `scaffold_1` | `scaffold_` |
+| `ChrC`、`ChrM` | `ChrC`、`ChrM`（それぞれ別のゲノム） |
+
+2つの種がどちらも `Chr1` という染色体名を使っていると、1つのゲノムとして扱われます。MCScanX を実行する前に、`At_Chr1` のように種ごとの接頭辞を付けてください。
 
 ## 出力される表
 
@@ -59,24 +73,35 @@ p <- plot_synteny(found, show = c(2, 1, 3), labels = c(spA = "Species a"))
 ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203, units = "mm")
 ```
 
-`find_regions()` は番号の付いた一覧を作ります。1番は指定した領域で、2番からは全ゲノムで見つかった collinear な領域が上位から順に並びます。領域の数は MCScanX の結果によって変わります。
+`find_regions()` は番号の付いた一覧を作ります。1番は指定した領域で、2番からは全ゲノムで見つかった collinear な領域が上位から順に並びます。領域の数は MCScanX の結果によって変わります。上の例では、`found` は次のように表示されます。
 
-- `region` には `"spA_Chr1:10000-50000"` のような領域を指定します。遺伝子 ID を指定すると、その遺伝子の周りの領域とみなします。
-- `flank` は遺伝子の両側に含める遺伝子の数です。遺伝子 ID を指定したときだけ使います。
+```text
+                 region genome n_genes n_partners has_focus orientation max_block_pairs blocks
+1 spA_Chr1:24991-114768    spA      NA         NA        NA        <NA>              NA   <NA>
+2 spC_Chr1:69053-150820    spC      14         14      TRUE       minus              27      1
+3 spB_Chr1:28620-123795    spB      14         14      TRUE        plus              27      0
+```
+
+領域を選ぶときは `n_genes` と `has_focus` を見ます。`n_genes` は、1番の領域の遺伝子のうち、その領域に相手がある遺伝子の数です。`has_focus` は、指定した遺伝子の相手がその領域にあれば `TRUE` になります。ほかの列は[関数リファレンス](docs/reference.ja.md#find_regions)で説明しています。
+
+- `region` には `"spA_Chr1:10000-50000"` のような領域を指定します。遺伝子 ID を指定すると、その遺伝子の周りの領域とみなします。領域に完全に収まる遺伝子だけを使います。
+- `flank` は遺伝子の両側に含める遺伝子の数です。遺伝子 ID を指定したときだけ使います。既定は10です。
+- `max_gap` は相手の遺伝子を別の領域に分ける基準です。この遺伝子数より離れていれば、別の領域として扱います。既定は50です。
 
 `plot_synteny()` は、この一覧から選んだ領域を1つずつトラックとして描画します。
 
 - `show` には描画する領域の番号を、上から下の順に指定します。省略すると、すべての領域を描画します。重複した領域どうしを比べるときなどは、同じゲノムの領域を複数選べます。
 - `find_regions()` に遺伝子 ID を指定した場合は、その遺伝子を強調します。`focus` で別の遺伝子に変えることも、`NULL` にして強調をなくすこともできます。
-- `labels` には種名を指定します。種名は斜体で表示されます。
+- `labels` には種名をゲノム名ごとに指定します。種名は斜体で表示されます。例: `c(Chr = "Arabidopsis thaliana")`
 - `shorten` には長い遺伝子 ID を短縮する関数を指定します。例: `shorten = \(id) sub("^rna-", "", id)`
 
-遺伝子名の間隔は、幅 330 mm の図に合わせてあります。高さは、トラックが2本なら 143 mm、3本以上なら 99 + 52 ×（トラック数 − 1）mm にしてください。既定のフォントは Helvetica Neue です。インストールされていない場合は、`font` で別のフォントを指定してください。
+遺伝子名の間隔は、幅 330 mm の図に合わせてあります。高さは、トラックが2本なら 143 mm、3本以上なら 99 + 52 ×（トラック数 − 1）mm にしてください。1つのトラックに遺伝子名が収まるのは約68個までです。それより多いと警告が出て、名前が重なることがあります。既定のフォントは Helvetica Neue です。インストールされていない場合は、`font` で別のフォントを指定してください。
 
 すべての引数と戻り値は、[関数リファレンス](docs/reference.ja.md)を参照してください。
 
 ## 図の読み方
 
+- 箱の一つひとつが遺伝子で、長さは実際の縮尺に合わせてあります。MCScanX の入力に情報がないため、転写の向きは示していません。
 - 塗りつぶされた遺伝子には、別のトラックに collinear な相手があります。`*` の付いた白い遺伝子には、表示中のトラックに相手がありませんが、他の場所にホモログが存在する場合があります。
 - collinear な遺伝子が必ずしもオーソログであるとは限りません。古い全ゲノム重複によるパラログも collinear になるため、`find_regions()` の一覧にある領域どうしで、対応する遺伝子の数（`n_genes`）を比べてください。
 - "(rev.)" は注目遺伝子のある領域（強調する遺伝子がないときは一番上の領域）とは逆向きに並び、右から左へ描画された領域を示します。これだけでは逆位であることを示しません。
@@ -88,6 +113,14 @@ ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203,
 
 - Wang Y, et al. (2012) MCScanX: a toolkit for detection and evolutionary analysis of gene synteny and collinearity. *Nucleic Acids Research*. <https://pubmed.ncbi.nlm.nih.gov/22217600/>
 - gggenomes: R で `citation("gggenomes")` を実行してください。
+
+## 変更履歴
+
+バージョンごとの変更点は [NEWS.md](NEWS.md)（英語）にあります。0.1.0 用に書いたスクリプトは、0.2.0 では書き換えが必要です。
+
+## 連絡先
+
+Kazuki Fukushima。不具合の報告や質問は [GitHub Issues](https://github.com/FKazuki0801/MCScanX_gggenomes/issues) にお寄せください。
 
 ## ライセンス
 

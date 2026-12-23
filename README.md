@@ -7,9 +7,11 @@ English | [日本語](README.ja.md)
 
 MCScanX.gggenomes is an R package that draws microsynteny from [MCScanX](https://github.com/wyp1125/MCScanX) results. You give a region or a gene, and it lists the regions collinear with it. The regions you choose are drawn gene by gene with [gggenomes](https://github.com/thackl/gggenomes). It is not an official part of MCScanX.
 
+> **ToDo:** Add an example figure here.
+
 ## Installation
 
-Install the package from GitHub with [pak](https://pak.r-lib.org/), which also installs the packages it depends on.
+You need R 4.3.0 or later. Install the package from GitHub with [pak](https://pak.r-lib.org/), which also installs the packages it depends on.
 
 ```r
 # install.packages("pak")
@@ -28,7 +30,19 @@ Put these files in one folder, all with the same prefix. For the prefix `MCScanX
 | `MCScanX.collinearity` | Yes | The collinear blocks found by MCScanX |
 | `MCScanX.tandem` | Only to mark tandem duplicates | Tandem pairs, written by MCScanX when it runs without `-a`. If the file is missing, you get a warning and the figure is drawn without the marks |
 
-The genome is the chromosome name without its final number and `_Chr`: `spA_Chr01` belongs to `spA`, and `Sa01` to `Sa`.
+### Genome names
+
+The genome is the chromosome name without its final number and `_Chr`.
+
+| Chromosome | Genome |
+|---|---|
+| `spA_Chr01` | `spA` |
+| `Sa01` | `Sa` |
+| `Chr1` | `Chr` |
+| `scaffold_1` | `scaffold_` |
+| `ChrC`, `ChrM` | `ChrC`, `ChrM` (a genome each) |
+
+If two species both have a `Chr1`, they are treated as one genome. Add a prefix for each species, such as `At_Chr1`, before you run MCScanX.
 
 ## Output tables
 
@@ -59,24 +73,35 @@ p <- plot_synteny(found, show = c(2, 1, 3), labels = c(spA = "Species a"))
 ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203, units = "mm")
 ```
 
-`find_regions()` makes a numbered list: the region you give is number 1, followed by every region collinear with it in any genome, best first. How many there are depends on the MCScanX result.
+`find_regions()` makes a numbered list: the region you give is number 1, followed by every region collinear with it in any genome, best first. How many there are depends on the MCScanX result. For the example, `found` prints:
 
-- `region` is a region such as `"spA_Chr1:10000-50000"`, or a gene ID, which stands for the region around that gene.
-- `flank` is the number of genes to include on each side of the gene. It is used only with a gene ID.
+```text
+                 region genome n_genes n_partners has_focus orientation max_block_pairs blocks
+1 spA_Chr1:24991-114768    spA      NA         NA        NA        <NA>              NA   <NA>
+2 spC_Chr1:69053-150820    spC      14         14      TRUE       minus              27      1
+3 spB_Chr1:28620-123795    spB      14         14      TRUE        plus              27      0
+```
+
+To choose regions, look at `n_genes`, the number of genes in region 1 that have a partner there, and at `has_focus`, which is `TRUE` if the gene you gave has a partner there. The [function reference](docs/reference.md#find_regions) explains the other columns.
+
+- `region` is a region such as `"spA_Chr1:10000-50000"`, or a gene ID, which stands for the region around that gene. Only genes that lie entirely in the region are used.
+- `flank` is the number of genes to include on each side of the gene. It is used only with a gene ID. The default is 10.
+- `max_gap` sets when partner genes count as separate regions: when they are more than this number of genes apart. The default is 50.
 
 `plot_synteny()` draws regions from that list, one track each.
 
 - `show` gives the numbers of the regions to draw, from top to bottom. Without it, all of them are drawn. You can choose several regions of the same genome, for example to compare duplicated regions.
 - If you gave a gene ID to `find_regions()`, that gene is highlighted. `focus` sets another gene, or none with `NULL`.
-- `labels` gives species names, which are drawn in italics.
+- `labels` gives species names by genome name, which are drawn in italics, for example `c(Chr = "Arabidopsis thaliana")`.
 - `shorten` takes a function that shortens long gene IDs, for example `shorten = \(id) sub("^rna-", "", id)`.
 
-The gene names are spaced for a figure 330 mm wide. Use a height of 143 mm for two tracks, and 99 + 52 × (number of tracks − 1) mm for more. The default font is Helvetica Neue; choose another with `font` if it is not installed.
+The gene names are spaced for a figure 330 mm wide. Use a height of 143 mm for two tracks, and 99 + 52 × (number of tracks − 1) mm for more. A track has room for the names of about 68 genes. With more, the names may overlap and you get a warning. The default font is Helvetica Neue; choose another with `font` if it is not installed.
 
 See the [function reference](docs/reference.md) for all arguments and return values.
 
 ## Reading the figure
 
+- Each box is a gene, drawn to scale. The direction of transcription is not shown, because the MCScanX input does not contain it.
 - Filled genes have a collinear partner in another track. White genes, marked with `*`, have none in the tracks shown, but may have homologs elsewhere.
 - Collinear genes are not always orthologs. Paralogs from old whole-genome duplications are collinear too, so compare the number of matched genes (`n_genes`) between the regions listed by `find_regions()`.
 - "(rev.)" marks a region drawn right to left because it runs opposite to the region with the focal gene, or to the top region if no gene is highlighted. This alone does not show an inversion.
@@ -88,6 +113,14 @@ Please cite MCScanX and gggenomes when you use the figures.
 
 - Wang Y, et al. (2012) MCScanX: a toolkit for detection and evolutionary analysis of gene synteny and collinearity. *Nucleic Acids Research*. <https://pubmed.ncbi.nlm.nih.gov/22217600/>
 - gggenomes: run `citation("gggenomes")` in R.
+
+## Changes
+
+See [NEWS.md](NEWS.md) for the changes in each version. Scripts written for 0.1.0 need changes to work with 0.2.0.
+
+## Contact
+
+Kazuki Fukushima. Please report bugs and ask questions in [GitHub Issues](https://github.com/FKazuki0801/MCScanX_gggenomes/issues).
 
 ## License
 
