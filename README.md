@@ -96,7 +96,7 @@ To choose regions, look at `n_genes`, the number of genes in region 1 that have 
 
 The gene names are spaced for a figure 330 mm wide. Use a height of 143 mm for two tracks, and 99 + 52 × (number of tracks − 1) mm for more. A track has room for the names of about 68 genes. With more, the names may overlap and you get a warning. The default font is Helvetica Neue; choose another with `font` if it is not installed.
 
-See the [function reference](docs/reference.md) for all arguments and return values.
+See the [function reference](docs/reference.md) for all arguments and return values. The [example pipeline](docs/example-pipeline.md) covers every step from downloading genome data and running MCScanX to drawing the figure.
 
 ## Reading the figure
 
