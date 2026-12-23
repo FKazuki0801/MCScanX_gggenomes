@@ -1,0 +1,414 @@
+#' Draw the collinear regions
+#'
+#' All tracks share one physical scale, so gene lengths and distances can be
+#' compared between them.
+#'
+#' * Filled genes have a collinear partner in another track that is drawn.
+#' * White genes, marked with `*`, have none there; they may still have homologs
+#'   elsewhere.
+#' * A focal gene and its partners are drawn in the third colour.
+#' * A black line joins the names of tandem duplicates, and one ribbon spans the
+#'   whole array.
+#' * "(rev.)" marks regions drawn right to left because they run opposite to the
+#'   focus. This alone does not show an inversion.
+#'
+#' The gene names are spaced for a figure 330 mm wide. A good height is
+#' 99 mm + 44 mm for two tracks, and 99 mm + 52 mm per gap between tracks for
+#' more. Save with `ggsave(device = cairo_pdf)` to embed the font.
+#'
+#' @param regions Result of [find_regions()].
+#' @param labels Species names by genome, drawn in italics, e.g.
+#'   `c(spA = "Species a")`. Other genomes keep their own name, upright.
+#' @param shorten Function that shortens gene IDs for display. IDs that would
+#'   become the same within a genome are kept in full.
+#' @param colours Three colours: collinear genes, genes without a partner, and
+#'   the focal gene.
+#' @param ribbon_colour Colour of the ribbons.
+#' @param curve Curvature of the ribbons; 0 draws them straight.
+#' @param font Font family.
+#'
+#' @return A ggplot object.
+#' @export
+#' @examples
+#' dir <- system.file("extdata", package = "MCScanX.gggenomes")
+#' syn <- parse_MCScanX(
+#'   file.path(dir, "example"),
+#'   out = file.path(tempdir(), "example")
+#' )
+#' reg <- find_regions(syn, "spA_g012", c(spB = 1, spA = 1, spC = 1), flank = 4)
+#' plot_synteny(reg, labels = c(spA = "Species a"), font = "sans")
+plot_synteny <- function(
+  regions,
+  labels = NULL,
+  shorten = identity,
+  # Paul Tol "vibrant" / "light" https://sronpersonalpages.nl/~pault/
+  colours = c("#009988", "#FFFFFF", "#CC3311"),
+  ribbon_colour = "#44BB99",
+  curve = 5,
+  font = "Helvetica Neue"
+) {
+  shown <- regions$genes
+  focal <- focal_partners(shown, regions$pairs, regions$focus)
+  ribbons <- ribbon_table(shown, regions$pairs, focal, ribbon_colour, colours[3])
+  genes <- gene_table(shown, regions$pairs, focal, shorten, colours[3])
+
+  classes <- c(
+    "Collinear with another shown track",
+    "No collinear link to shown tracks (*)",
+    str_c(
+      "Focal gene (",
+      shorten(regions$focus),
+      ")",
+      if (nrow(focal) > 1) " & collinear partners"
+    )
+  )
+  genes$class <- factor(classes[c(3, 1, 2)[genes$priority]], levels = classes)
+  drawn_classes <- classes[classes %in% genes$class]
+
+  p <- gggenomes::gggenomes(
+    genes = genes,
+    seqs = seq_table(shown, labels)
+  ) |>
+    gggenomes::align(.track_id = "seqs", .justify = "center")
+  if (nrow(ribbons) > 0) {
+    # align() は隣どうしでないトラックを結ぶリボンを捨てるので、リボンは後から足す
+    p <- gggenomes::add_links(p, links = ribbons, .adjacent_only = FALSE)
+  }
+
+  # ---- Gene names ----
+  seqs_drawn <- gggenomes::pull_seqs(p)
+  mm <- max(abs(seqs_drawn$xend - seqs_drawn$x)) / PANEL_MM # bp per mm
+  names_drawn <- gggenomes::pull_genes(p) |>
+    mutate(
+      mid = (x + xend) / 2,
+      short_id = if_else(priority == 3L, str_c(short_id, "*"), short_id), # 対応のない遺伝子を、名前だけでも見分けられるようにする
+      side = if_else(seq_id == "1", 1, -1) # いちばん上のトラックだけ上に書き、リボンの上に来る文字を減らす
+    ) |>
+    arrange(mid) |>
+    mutate(label_x = spread(mid, LABEL_GAP * mm), .by = seq_id)
+  if (max(table(names_drawn$seq_id)) * LABEL_GAP > PANEL_MM) {
+    warning("too many genes in a track: gene names may overlap", call. = FALSE)
+  }
+  tandem_bars <- names_drawn |>
+    filter(!is.na(array)) |>
+    filter(n() > 1, .by = c(seq_id, array)) |>
+    summarise(
+      x = min(label_x) - 1.2 * mm,
+      xend = max(label_x) + 1.2 * mm,
+      y = first(y + side * 0.205),
+      .by = c(seq_id, array)
+    )
+
+  # ---- Figure ----
+  if (nrow(ribbons) > 0) {
+    p <- p +
+      gggenomes::geom_link(
+        aes(fill = I(ribbon_fill), colour = I(ribbon_edge)),
+        linewidth = 0.25,
+        offset = 0.09,
+        curve = curve
+      )
+  }
+  # gggenomes の既定の scale を置き換えるときの通知を消す
+  suppressMessages(
+    p +
+      gggenomes::geom_seq(colour = "black", linewidth = 0.55) +
+      gggenomes::geom_gene(
+        aes(fill = class, colour = class),
+        size = 4.5,
+        shape = 0, # 転写の向きは示さないので、矢印ではなく箱で描く
+        stroke = 0.4,
+        key_glyph = "polygon" # "rect" は枠線を描かず、白抜きの凡例が見えなくなる
+      ) +
+      gggenomes::geom_bin_label(
+        aes(
+          x = min(c(x, xend)) - 0.02 * diff(range(c(x, xend))),
+          y = y + 0.06,
+          label = name
+        ),
+        data = gggenomes::seqs(),
+        parse = TRUE,
+        expand_left = NA,
+        size = 11.5 / .pt,
+        family = font,
+        colour = "black"
+      ) +
+      gggenomes::geom_bin_label(
+        aes(
+          x = min(c(x, xend)) - 0.02 * diff(range(c(x, xend))),
+          y = y - 0.06,
+          label = range
+        ),
+        data = gggenomes::seqs(),
+        expand_left = NA,
+        size = (TEXT_PT - 0.5) / .pt,
+        family = font,
+        colour = "black"
+      ) +
+      geom_segment(
+        aes(
+          x = mid,
+          xend = label_x,
+          y = y + side * 0.07,
+          yend = y + side * 0.195
+        ),
+        data = names_drawn,
+        colour = "black",
+        linewidth = 0.2
+      ) +
+      geom_text(
+        aes(
+          x = label_x,
+          y = y + side * 0.23,
+          label = short_id,
+          hjust = (1 - side) / 2,
+          colour = I(label_colour),
+          fontface = label_face
+        ),
+        data = names_drawn,
+        angle = 90,
+        vjust = 0.5,
+        size = LABEL_PT / .pt,
+        family = font,
+        show.legend = FALSE
+      ) +
+      geom_segment(
+        aes(x = x, xend = xend, y = y, yend = y, linetype = "Tandem duplicates"),
+        data = tandem_bars,
+        colour = "black",
+        linewidth = 0.65
+      ) +
+      scale_linetype_manual(values = "solid", name = NULL) +
+      gggenomes::scale_x_genomic(expand = expansion(mult = c(0.22, 0.03))) +
+      gggenomes::axis_scalebar(
+        length = 0.12,
+        just = "left",
+        label_position = "below",
+        colour = "black",
+        text_colour = "black",
+        text_size = TEXT_PT,
+        family = font,
+        linewidth = 0.7,
+        tick_height = unit(1.2, "mm")
+      ) +
+      scale_fill_manual(
+        values = stats::setNames(colours, classes),
+        breaks = drawn_classes,
+        name = NULL
+      ) +
+      # 塗りの白い遺伝子だけ黒枠にして、対応のある遺伝子と見分けられるようにする
+      scale_colour_manual(
+        values = stats::setNames(c(colours[1], "#000000", colours[3]), classes),
+        breaks = drawn_classes,
+        name = NULL
+      ) +
+      guides(
+        fill = guide_legend(override.aes = list(linewidth = 0.4), order = 1),
+        colour = guide_legend(order = 1),
+        linetype = guide_legend(order = 2)
+      ) +
+      scale_y_continuous(expand = expansion(add = c(0.68, 0.86))) +
+      coord_cartesian(clip = "off") +
+      labs(x = NULL, y = NULL) +
+      gggenomes::theme_gggenomes_clean(base_family = font, base_size = TEXT_PT) +
+      theme(
+        text = element_text(family = font, colour = "black"),
+        axis.line.x = element_blank(),
+        legend.position = "bottom",
+        legend.direction = "horizontal",
+        legend.text = element_text(size = TEXT_PT, colour = "black"),
+        legend.key.size = unit(4.2, "mm"),
+        legend.key.spacing.x = unit(5, "mm"),
+        plot.margin = margin(4, 6, 4, 6, unit = "mm")
+      )
+  )
+}
+
+TEXT_PT <- 10.5
+LABEL_PT <- 9.5
+LABEL_GAP <- 3.7 # mm between neighbouring gene names
+PANEL_MM <- 254 # width of the longest track in a figure 330 mm wide
+
+# すべての遺伝子名を出すため、並び順を保ったまま gap 以上あけて横にずらす（元の位置からのずれの二乗和が最小になる配置）
+spread <- function(x, gap) {
+  i <- seq_along(x) * gap
+  stats::isoreg(x - i)$yf + i
+}
+
+# 上位ヒット数の上限などで遠縁種との直接ペアが落ちることがあるため、注目トラックから上下方向へ単調にペアをたどり、
+# 折り返しで隣接パラログを巻き込まずに、注目遺伝子とつながる遺伝子を拾う
+focal_partners <- function(shown, pairs, focus) {
+  start <- shown |>
+    filter(gene == focus) |>
+    select("track", "gene")
+  edges <- select(pairs, "track", "gene1", "track2", "gene2")
+  upwards <- rename(
+    edges,
+    track = "track2",
+    gene1 = "gene2",
+    track2 = "track",
+    gene2 = "gene1"
+  )
+  distinct(bind_rows(follow(start, upwards), follow(start, edges)))
+}
+
+follow <- function(nodes, edges) {
+  repeat {
+    step <- edges |>
+      inner_join(nodes, by = c("track", gene1 = "gene")) |>
+      select(track = "track2", gene = "gene2")
+    merged <- distinct(bind_rows(nodes, step))
+    if (nrow(merged) == nrow(nodes)) {
+      return(nodes)
+    }
+    nodes <- merged
+  }
+}
+
+# 間のトラックの遺伝子を経由してつながる組（何段経由でも）。直接のリボンを省くのに使う
+indirect_pairs <- function(pairs) {
+  edges <- select(pairs, "track", "gene1", "track2", "gene2")
+  reach <- edges
+  via <- edges[0, ]
+  while (nrow(reach) > 0) {
+    reach <- reach |>
+      rename(mid_track = "track2", middle = "gene2") |>
+      inner_join(
+        rename(edges, mid_track = "track", middle = "gene1"),
+        by = c("mid_track", "middle"),
+        relationship = "many-to-many"
+      ) |>
+      distinct(track, gene1, track2, gene2)
+    via <- distinct(bind_rows(via, reach))
+  }
+  via
+}
+
+ribbon_table <- function(shown, pairs, focal, ribbon_colour, focal_colour) {
+  # リボンの端を、代表の遺伝子だけでなくタンデム重複の並び全体（表示範囲内のコピー）の幅に広げる
+  array_spans <- shown |>
+    filter(!is.na(array)) |>
+    mutate(
+      array_start = min(start),
+      array_end = max(end),
+      .by = c(track, array)
+    ) |>
+    select("track", "gene", "array_start", "array_end")
+
+  pairs |>
+    anti_join(
+      indirect_pairs(pairs),
+      by = c("track", "gene1", "track2", "gene2")
+    ) |>
+    left_join(array_spans, by = c("track", gene1 = "gene")) |>
+    left_join(
+      array_spans,
+      by = c(track2 = "track", gene2 = "gene"),
+      suffix = c("", "2")
+    ) |>
+    left_join(mutate(focal, focal1 = TRUE), by = c("track", gene1 = "gene")) |>
+    left_join(
+      mutate(focal, focal2 = TRUE),
+      by = c(track2 = "track", gene2 = "gene")
+    ) |>
+    mutate(
+      start = coalesce(array_start, start),
+      end = coalesce(array_end, end),
+      start2 = coalesce(array_start2, start2),
+      end2 = coalesce(array_end2, end2),
+      seq_id = as.character(track),
+      seq_id2 = as.character(track2),
+      strand = if_else(flip == flip2, "+", "-"), # 片方だけ反転したトラックの間でも、リボンをねじらない
+      is_focal = coalesce(focal1 & focal2, FALSE),
+      ribbon_fill = if_else(
+        is_focal,
+        alpha(focal_colour, 0.8),
+        alpha(ribbon_colour, 0.8)
+      ),
+      ribbon_edge = if_else(is_focal, alpha(focal_colour, 0.85), ribbon_colour)
+    ) |>
+    # 同じ並びどうしを結ぶペアが複数あるとき、同じ帯を重ねて描かない
+    arrange(desc(is_focal)) |>
+    distinct(track, start, end, track2, start2, end2, .keep_all = TRUE) |>
+    arrange(is_focal)
+}
+
+# priority: 1 = 注目遺伝子とその相手、2 = 対応のある遺伝子、3 = 対応のない遺伝子
+gene_table <- function(shown, pairs, focal, shorten, focal_colour) {
+  collinear <- bind_rows(
+    select(pairs, "track", gene = "gene1"),
+    select(pairs, track = "track2", gene = "gene2")
+  ) |>
+    distinct() |>
+    mutate(is_collinear = TRUE)
+
+  shown |>
+    left_join(mutate(focal, is_focal = TRUE), by = c("track", "gene")) |>
+    left_join(collinear, by = c("track", "gene")) |>
+    mutate(is_collinear = coalesce(is_collinear, FALSE)) |>
+    # タンデム重複のコピーは、並びのどれかに対応があれば対応のある遺伝子とする
+    mutate(
+      is_collinear = is_collinear | (!is.na(array) & any(is_collinear)),
+      .by = c(track, array)
+    ) |>
+    mutate(short_id = shorten(gene)) |>
+    mutate(
+      short_id = if (n_distinct(gene) > 1) gene else short_id,
+      .by = c(genome, short_id)
+    ) |>
+    mutate(
+      priority = case_when(is_focal ~ 1L, is_collinear ~ 2L, .default = 3L)
+    ) |>
+    # geom_gene() は後の行ほど手前に描くため、対応なし -> 対応あり -> 注目遺伝子の順に並べる
+    arrange(track, desc(priority), start) |>
+    transmute(
+      seq_id = as.character(track),
+      type = "CDS",
+      feat_id = gene,
+      short_id,
+      start,
+      end,
+      strand = "+", # gggenomes が必要とする列。箱で描くので図には出ない
+      priority,
+      array,
+      label_colour = if_else(priority == 1L, focal_colour, "black"),
+      label_face = if_else(priority == 1L, "bold", "plain")
+    )
+}
+
+seq_table <- function(shown, labels) {
+  shown |>
+    summarise(
+      start = min(start),
+      end = max(end),
+      .by = c(track, genome, chr, flip)
+    ) |>
+    mutate(
+      copy = if (n() > 1) str_c(" (", row_number(), ")") else "",
+      .by = genome
+    ) |>
+    mutate(
+      seq_id = as.character(track),
+      bin_id = seq_id,
+      length = end,
+      strand = if_else(flip, "-", "+"),
+      # 学名だけをイタリックにし、(1) などは立体のままにする（plotmath）
+      name = if_else(
+        genome %in% names(labels),
+        str_c("italic('", unname(labels[genome]), "')"),
+        str_c("'", genome, "'")
+      ),
+      name = str_c(name, "*'", copy, "'"),
+      chr_label = str_remove(chr, str_c("^", fixed(genome), "_")),
+      span_bp = end - start,
+      digits = if_else(span_bp < 5e4, 3L, 2L),
+      left_mb = if_else(flip, end, start) / 1e6,
+      right_mb = if_else(flip, start, end) / 1e6,
+      range = str_c(
+        chr_label,
+        ": ",
+        sprintf(str_c("%.", digits, "f-%.", digits, "f Mb"), left_mb, right_mb),
+        if_else(flip, " (rev.)", "")
+      )
+    )
+}

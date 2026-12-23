@@ -1,0 +1,6 @@
+^data-raw$
+^renv$
+^renv\.lock$
+^\.Rprofile$
+^README\.ja\.md$
+^docs$

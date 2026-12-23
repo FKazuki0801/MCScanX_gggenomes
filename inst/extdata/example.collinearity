@@ -1,0 +1,59 @@
+############### Parameters ###############
+# MATCH_SIZE: 5
+##########################################
+## Alignment 0: score=1350.0 e_value=1e-100 N=27 spA_Chr1&spB_Chr1 plus
+  0-  0:	spA_g001	spB_g001	  1e-50
+  0-  1:	spA_g002	spB_g002	  1e-50
+  0-  2:	spA_g003	spB_g003	  1e-50
+  0-  3:	spA_g004	spB_g004	  1e-50
+  0-  4:	spA_g006	spB_g006	  1e-50
+  0-  5:	spA_g007	spB_g007	  1e-50
+  0-  6:	spA_g008	spB_g008	  1e-50
+  0-  7:	spA_g009	spB_g009	  1e-50
+  0-  8:	spA_g010	spB_g010	  1e-50
+  0-  9:	spA_g012	spB_g012	  1e-50
+  0- 10:	spA_g013	spB_g013	  1e-50
+  0- 11:	spA_g014	spB_g014	  1e-50
+  0- 12:	spA_g015	spB_g015	  1e-50
+  0- 13:	spA_g016	spB_g016	  1e-50
+  0- 14:	spA_g017	spB_g017	  1e-50
+  0- 15:	spA_g018	spB_g018	  1e-50
+  0- 16:	spA_g019	spB_g019	  1e-50
+  0- 17:	spA_g021	spB_g021	  1e-50
+  0- 18:	spA_g022	spB_g022	  1e-50
+  0- 19:	spA_g023	spB_g023	  1e-50
+  0- 20:	spA_g024	spB_g024	  1e-50
+  0- 21:	spA_g025	spB_g025	  1e-50
+  0- 22:	spA_g026	spB_g026	  1e-50
+  0- 23:	spA_g027	spB_g027	  1e-50
+  0- 24:	spA_g028	spB_g028	  1e-50
+  0- 25:	spA_g029	spB_g029	  1e-50
+  0- 26:	spA_g030	spB_g030	  1e-50
+## Alignment 1: score=1350.0 e_value=1e-100 N=27 spA_Chr1&spC_Chr1 minus
+  1-  0:	spA_g001	spC_g030	  1e-50
+  1-  1:	spA_g002	spC_g029	  1e-50
+  1-  2:	spA_g003	spC_g028	  1e-50
+  1-  3:	spA_g004	spC_g027	  1e-50
+  1-  4:	spA_g006	spC_g025	  1e-50
+  1-  5:	spA_g007	spC_g024	  1e-50
+  1-  6:	spA_g008	spC_g023	  1e-50
+  1-  7:	spA_g009	spC_g022	  1e-50
+  1-  8:	spA_g010	spC_g021	  1e-50
+  1-  9:	spA_g012	spC_g019	  1e-50
+  1- 10:	spA_g013	spC_g018	  1e-50
+  1- 11:	spA_g014	spC_g017	  1e-50
+  1- 12:	spA_g015	spC_g016	  1e-50
+  1- 13:	spA_g016	spC_g015	  1e-50
+  1- 14:	spA_g017	spC_g014	  1e-50
+  1- 15:	spA_g018	spC_g013	  1e-50
+  1- 16:	spA_g019	spC_g012	  1e-50
+  1- 17:	spA_g021	spC_g010	  1e-50
+  1- 18:	spA_g022	spC_g009	  1e-50
+  1- 19:	spA_g023	spC_g008	  1e-50
+  1- 20:	spA_g024	spC_g007	  1e-50
+  1- 21:	spA_g025	spC_g006	  1e-50
+  1- 22:	spA_g026	spC_g005	  1e-50
+  1- 23:	spA_g027	spC_g004	  1e-50
+  1- 24:	spA_g028	spC_g003	  1e-50
+  1- 25:	spA_g029	spC_g002	  1e-50
+  1- 26:	spA_g030	spC_g001	  1e-50
