@@ -7,7 +7,9 @@ English | [日本語](README.ja.md)
 
 MCScanX.gggenomes is an R package that draws microsynteny from [MCScanX](https://github.com/wyp1125/MCScanX) results. You give a region or a gene, and it lists the regions collinear with it. The regions you choose are drawn gene by gene with [gggenomes](https://github.com/thackl/gggenomes). It is not an official part of MCScanX.
 
-> **ToDo:** Add an example figure here.
+![Microsynteny around FLC in Arabidopsis thaliana and A. lyrata](docs/images/FLC_synteny.svg)
+
+The region around *FLC* (AT5G10140) in *Arabidopsis thaliana* and the collinear region in *A. lyrata*. The [example pipeline](docs/example-pipeline.md) shows how to make this figure.
 
 ## Installation
 
