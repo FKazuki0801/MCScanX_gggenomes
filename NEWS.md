@@ -1,3 +1,8 @@
+# MCScanX.gggenomes 0.3.0
+
+- `find_regions()` never splits an MCScanX block into several regions. The `max_gap` argument, which could do so, is gone. Different blocks are joined if they overlap or lie within 25 genes of each other.
+- `plot_synteny()` always draws the region given to `find_regions()`, at the top unless `show` places it.
+
 # MCScanX.gggenomes 0.2.0
 
 ## Breaking changes

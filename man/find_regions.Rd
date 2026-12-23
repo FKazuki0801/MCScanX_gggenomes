@@ -4,7 +4,7 @@
 \alias{find_regions}
 \title{Find the regions collinear with a region}
 \usage{
-find_regions(syn, region, flank = 10, max_gap = 50)
+find_regions(syn, region, flank = 10)
 }
 \arguments{
 \item{syn}{Result of [parse_MCScanX()].}
@@ -13,9 +13,6 @@ find_regions(syn, region, flank = 10, max_gap = 50)
 entirely in it are used. A gene ID stands for the region around that gene.}
 
 \item{flank}{Number of genes on each side when `region` is a gene ID.}
-
-\item{max_gap}{Partner genes further apart than this number of genes are
-separate regions.}
 }
 \value{
 An object for [plot_synteny()]. Printing it shows `regions`, a data frame
@@ -28,9 +25,10 @@ groups them into regions. The result is a numbered list of regions, from which
 [plot_synteny()] draws those you choose.
 }
 \details{
-The regions found are not whole MCScanX blocks. They cover only the partners of
-the genes in the given region, and neighbouring pieces of several blocks are
-joined.
+A region covers the partners of the genes in the given region, not whole MCScanX
+blocks. Partners in the same block are always in one region. Blocks that overlap
+or lie within 25 genes of each other are joined, because an inversion, for
+example, breaks one stretch into several blocks.
 
 Regions are ranked by the number of genes with a partner in them. The first one
 is not necessarily orthologous: blocks left by old whole-genome duplications

@@ -65,7 +65,7 @@ A list of two tables.
 Makes a numbered list of the regions that are collinear with a region, in all genomes. `plot_synteny()` draws from this list.
 
 ```r
-find_regions(syn, region, flank = 10, max_gap = 50)
+find_regions(syn, region, flank = 10)
 ```
 
 | Argument | Meaning |
@@ -73,9 +73,8 @@ find_regions(syn, region, flank = 10, max_gap = 50)
 | `syn` | Result of `parse_MCScanX()` |
 | `region` | Region such as `"spA_Chr1:10000-50000"`. Only genes that lie entirely in it are used. A gene ID stands for the region around that gene |
 | `flank` | Number of genes to include on each side of the gene. Used only when `region` is a gene ID |
-| `max_gap` | Partner genes more than this number of genes apart are treated as separate regions |
 
-A listed region is not a whole MCScanX block. It covers only the partners of the genes in the region you give, and pieces of several blocks are joined if they are within `max_gap` genes of each other.
+A listed region covers the partners of the genes in the region you give, not whole MCScanX blocks. Partners in the same block are always in one region. Different blocks are joined if they overlap or lie within 25 genes of each other, because an inversion, for example, breaks one stretch into several blocks.
 
 If no region is collinear with it, you get a warning and only the region you gave is listed.
 
@@ -115,7 +114,7 @@ plot_synteny(
 | Argument | Meaning |
 |---|---|
 | `found` | Result of `find_regions()` |
-| `show` | Numbers of the regions to draw, from top to bottom, for example `c(2, 1, 3)`. By default all of them are drawn |
+| `show` | Numbers of the regions to draw, from top to bottom, for example `c(2, 3)`. By default all of them are drawn. Region 1, the one you gave, is always drawn at the top, unless you include 1 to put it elsewhere, as in `c(2, 1, 3)` |
 | `focus` | ID of the gene to highlight together with its partners. By default the gene you gave to `find_regions()`. `NULL` highlights none |
 | `labels` | Species names by genome, drawn in italics, for example `c(spA = "Species a")`. Other genomes keep their own name |
 | `shorten` | Function that shortens gene IDs in the figure |

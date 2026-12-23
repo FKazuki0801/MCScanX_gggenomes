@@ -69,7 +69,7 @@ found <- find_regions(syn, region = "spA_g012", flank = 8)
 found
 
 # 2. Draw the ones you choose by number, from top to bottom
-p <- plot_synteny(found, show = c(2, 1, 3), labels = c(spA = "Species a"))
+p <- plot_synteny(found, show = c(2, 3), labels = c(spA = "Species a"))
 ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203, units = "mm")
 ```
 
@@ -86,11 +86,10 @@ To choose regions, look at `n_genes`, the number of genes in region 1 that have 
 
 - `region` is a region such as `"spA_Chr1:10000-50000"`, or a gene ID, which stands for the region around that gene. Only genes that lie entirely in the region are used.
 - `flank` is the number of genes to include on each side of the gene. It is used only with a gene ID. The default is 10.
-- `max_gap` sets when partner genes count as separate regions: when they are more than this number of genes apart. The default is 50.
 
 `plot_synteny()` draws regions from that list, one track each.
 
-- `show` gives the numbers of the regions to draw, from top to bottom. Without it, all of them are drawn. You can choose several regions of the same genome, for example to compare duplicated regions.
+- `show` gives the numbers of the regions to draw, from top to bottom. Without it, all of them are drawn. Region 1, the one you gave, is always drawn at the top. To put it elsewhere, include 1, for example `show = c(2, 1, 3)`. You can choose several regions of the same genome, for example to compare duplicated regions.
 - If you gave a gene ID to `find_regions()`, that gene is highlighted. `focus` sets another gene, or none with `NULL`.
 - `labels` gives species names by genome name, which are drawn in italics, for example `c(Chr = "Arabidopsis thaliana")`.
 - `shorten` takes a function that shortens long gene IDs, for example `shorten = \(id) sub("^rna-", "", id)`.
@@ -116,7 +115,7 @@ Please cite MCScanX and gggenomes when you use the figures.
 
 ## Changes
 
-See [NEWS.md](NEWS.md) for the changes in each version. Scripts written for 0.1.0 need changes to work with 0.2.0.
+See [NEWS.md](NEWS.md) for the changes in each version. Scripts written for 0.1.0 need changes to work with later versions.
 
 ## Contact
 

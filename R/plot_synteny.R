@@ -19,7 +19,8 @@
 #'
 #' @param found Result of [find_regions()].
 #' @param show Numbers of the regions to draw, from top to bottom, as printed in
-#'   `found`. By default all of them.
+#'   `found`. By default all of them. Region 1, the one given to
+#'   [find_regions()], is always drawn: at the top, unless `show` places it.
 #' @param focus ID of the gene to highlight together with its partners. By default
 #'   the gene given to [find_regions()]; `NULL` highlights none.
 #' @param labels Species names by genome, drawn in italics, e.g.
@@ -44,7 +45,7 @@
 #' found
 #' plot_synteny(
 #'   found,
-#'   show = c(2, 1, 3),
+#'   show = c(2, 3),
 #'   labels = c(spA = "Species a"),
 #'   font = "sans"
 #' )
@@ -263,6 +264,10 @@ read_tracks <- function(
         !anyDuplicated(show),
     "focus must be a single gene ID" = is.null(focus) || is_string(focus)
   )
+  # 指定した領域（1 番）は、書き忘れても必ず描く
+  if (!1 %in% show) {
+    show <- c(1, show)
+  }
   syn <- found$syn
   if (!is.null(focus) && !focus %in% syn$genes$gene) {
     stop("no such gene: ", focus, call. = FALSE)

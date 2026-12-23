@@ -10,12 +10,12 @@ utils::globalVariables(c(
   "after", "array", "array_end", "array_end2", "array_start", "array_start2",
   "block", "block_pairs", "blocks", "chr", "chr1", "chr2", "chr_label",
   "cluster", "copy", "digits", "end", "end1", "end2", "flip", "flip2", "focal1",
-  "focal2", "gene", "gene1", "gene2", "genome", "genome1", "genome2",
+  "focal2", "from", "gene", "gene1", "gene2", "genome", "genome1", "genome2",
   "has_focus", "is_collinear", "is_focal", "label_colour", "label_face",
   "label_x", "left_mb", "len", "longest", "max_block_pairs", "mid", "mid_track",
   "middle", "n_genes", "n_pairs", "n_partners", "name", "opposite",
   "order1", "order2",
   "orientation", "overlap", "pair_hi", "pair_lo", "priority", "ribbon_edge",
   "ribbon_fill", "right_mb", "seq_id", "short_id", "shorter", "side", "span_bp",
-  "start", "start1", "start2", "track", "track2", "x", "xend", "y"
+  "start", "start1", "start2", "to", "track", "track2", "x", "xend", "y"
 ))

@@ -20,7 +20,8 @@ plot_synteny(
 \item{found}{Result of [find_regions()].}
 
 \item{show}{Numbers of the regions to draw, from top to bottom, as printed in
-`found`. By default all of them.}
+`found`. By default all of them. Region 1, the one given to
+[find_regions()], is always drawn: at the top, unless `show` places it.}
 
 \item{focus}{ID of the gene to highlight together with its partners. By default
 the gene given to [find_regions()]; `NULL` highlights none.}
@@ -72,7 +73,7 @@ found <- find_regions(syn, "spA_g012", flank = 4)
 found
 plot_synteny(
   found,
-  show = c(2, 1, 3),
+  show = c(2, 3),
   labels = c(spA = "Species a"),
   font = "sans"
 )

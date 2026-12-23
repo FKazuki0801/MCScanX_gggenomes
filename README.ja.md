@@ -69,7 +69,7 @@ found <- find_regions(syn, region = "spA_g012", flank = 8)
 found
 
 # 2. 描く領域を番号で選び、上から順に並べる
-p <- plot_synteny(found, show = c(2, 1, 3), labels = c(spA = "Species a"))
+p <- plot_synteny(found, show = c(2, 3), labels = c(spA = "Species a"))
 ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203, units = "mm")
 ```
 
@@ -86,11 +86,10 @@ ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203,
 
 - `region` には `"spA_Chr1:10000-50000"` のような領域を指定します。遺伝子 ID を指定すると、その遺伝子の周りの領域とみなします。領域に完全に収まる遺伝子だけを使います。
 - `flank` は遺伝子の両側に含める遺伝子の数です。遺伝子 ID を指定したときだけ使います。既定は10です。
-- `max_gap` は相手の遺伝子を別の領域に分ける基準です。この遺伝子数より離れていれば、別の領域として扱います。既定は50です。
 
 `plot_synteny()` は、この一覧から選んだ領域を1つずつトラックとして描画します。
 
-- `show` には描画する領域の番号を、上から下の順に指定します。省略すると、すべての領域を描画します。重複した領域どうしを比べるときなどは、同じゲノムの領域を複数選べます。
+- `show` には描画する領域の番号を、上から下の順に指定します。省略すると、すべての領域を描画します。指定した領域（1番）は、書かなくても必ず一番上に描画します。位置を変えたいときは `show = c(2, 1, 3)` のように1を含めます。重複した領域どうしを比べるときなどは、同じゲノムの領域を複数選べます。
 - `find_regions()` に遺伝子 ID を指定した場合は、その遺伝子を強調します。`focus` で別の遺伝子に変えることも、`NULL` にして強調をなくすこともできます。
 - `labels` には種名をゲノム名ごとに指定します。種名は斜体で表示されます。例: `c(Chr = "Arabidopsis thaliana")`
 - `shorten` には長い遺伝子 ID を短縮する関数を指定します。例: `shorten = \(id) sub("^rna-", "", id)`
@@ -116,7 +115,7 @@ ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203,
 
 ## 変更履歴
 
-バージョンごとの変更点は [NEWS.md](NEWS.md)（英語）にあります。0.1.0 用に書いたスクリプトは、0.2.0 では書き換えが必要です。
+バージョンごとの変更点は [NEWS.md](NEWS.md)（英語）にあります。0.1.0 用に書いたスクリプトは、それ以降のバージョンでは書き換えが必要です。
 
 ## 連絡先
 

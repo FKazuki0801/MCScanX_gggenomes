@@ -120,19 +120,38 @@ test_that("a region is used as given, and a gene ID stands for the region around
   expect_warning(find_regions(syn, found$regions$region[1], flank = 3), "flank is ignored")
 })
 
-test_that("regions are split at max_gap and on both sides of the given region, and ranked", {
+test_that("a block is never split, and only neighbouring blocks are joined", {
+  find <- function(...) {
+    toy <- toy_syn(c(spA1 = 200, spB1 = 200), rbind(...))
+    find_regions(toy, "spA1_100", flank = 5)$regions
+  }
+  # 1 つの block は、間がどれだけ空いても分けない
+  expect_equal(
+    find(toy_block(1L, "spA1", 96:104, "spB1", c(1:4, 160:164)))$region[-1],
+    "spB1:1000-164500"
+  )
+  # 別々の block は、間隔が 25 までならつなぐ
+  two <- function(i2) find(toy_block(1L, "spA1", 96:99, "spB1", 1:4), toy_block(2L, "spA1", 100:104, "spB1", i2))
+  expect_equal(two(29:33)$region[-1], "spB1:1000-33500")
+  expect_equal(two(30:34)$region[-1], c("spB1:30000-34500", "spB1:1000-4500"))
+  # 大きな block の範囲の中にある block も、間隔にかかわらず同じ領域にする
+  nested <- find(
+    toy_block(1L, "spA1", c(96, 104), "spB1", c(1, 150)),
+    toy_block(2L, "spA1", 100:101, "spB1", 70:71)
+  )
+  expect_equal(nested$region[-1], "spB1:1000-150500")
+  expect_equal(nested$blocks[2], "1,2")
+})
+
+test_that("regions on both sides of the given region stay apart, and are ranked", {
   toy <- toy_syn(c(spA1 = 200, spB1 = 200), rbind(
-    toy_block(1L, "spA1", 96:104, "spB1", c(1:4, 60:64)),
+    toy_block(1L, "spA1", 96:104, "spB1", 1:9),
     toy_block(2L, "spA1", 98:100, "spA1", 87:89),
     toy_block(3L, "spA1", 101:102, "spA1", 108:109)
   ))
-  one <- find_regions(toy, "spA1_100", flank = 5)
-  expect_equal(one$regions$region, c(
-    "spA1:95000-105500", "spB1:60000-64500", "spB1:1000-4500", "spA1:87000-89500", "spA1:108000-109500"
-  ))
-  expect_equal(one$regions$n_genes, c(NA, 5, 4, 3, 2))
-  joined <- find_regions(toy, "spA1_100", flank = 5, max_gap = 56)
-  expect_equal(joined$regions$region[2], "spB1:1000-64500")
+  one <- find_regions(toy, "spA1_100", flank = 5)$regions
+  expect_equal(one$region, c("spA1:95000-105500", "spB1:1000-9500", "spA1:87000-89500", "spA1:108000-109500"))
+  expect_equal(one$n_genes, c(NA, 9, 3, 2))
 })
 
 test_that("the orientation follows the genes in the region, not the size of their blocks", {
@@ -177,6 +196,14 @@ test_that("tracks are the chosen regions in the chosen order", {
   expect_equal(unique(reversed$genes$flip[reversed$genes$genome == "spC"]), FALSE)
 })
 
+test_that("the given region is always drawn, at the top unless show places it", {
+  chromosomes <- function(show) unique(read_tracks(found, show)$genes$genome)
+  partner <- match(c("spB", "spC"), found$regions$genome)
+  expect_equal(chromosomes(partner), c("spA", "spB", "spC"))
+  expect_equal(chromosomes(partner[2]), c("spA", "spC"))
+  expect_equal(chromosomes(c(partner, 1)), c("spB", "spC", "spA"))
+})
+
 test_that("a track without a direct link to the focus is turned by way of another track", {
   toy <- toy_syn(c(spA1 = 20, spB1 = 20, spC1 = 20), rbind(
     toy_block(1L, "spA1", 1:9, "spB1", 9:1, "minus"),
@@ -196,7 +223,7 @@ test_that("plot_synteny() draws only what find_regions() lists", {
   expect_error(plot_synteny(found, c(1, 1)), "region numbers")
   expect_error(plot_synteny(found, "spA_Chr1:1-100"), "region numbers")
   expect_error(plot_synteny(found, focus = "no_such_gene"), "no such gene")
-  expect_warning(plot_synteny(found, show[1], font = "sans"), "not in the regions shown")
+  expect_warning(plot_synteny(found, focus = "spA_g030", font = "sans"), "not in the regions shown")
 })
 
 test_that("focal partners, tandem copies and genes without a partner are told apart", {
