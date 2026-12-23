@@ -26,9 +26,10 @@ groups them into regions. The result is a numbered list of regions, from which
 }
 \details{
 A region covers the partners of the genes in the given region, not whole MCScanX
-blocks. Partners in the same block are always in one region. Blocks that overlap
-or lie within 25 genes of each other are joined, because an inversion, for
-example, breaks one stretch into several blocks.
+blocks. Partners in the same block are in one region, except when they lie on
+both sides of the given region: then there is one region on each side. Blocks
+that overlap or lie within 25 genes of each other are joined, because an
+inversion, for example, breaks one stretch into several blocks.
 
 Regions are ranked by the number of genes with a partner in them. The first one
 is not necessarily orthologous: blocks left by old whole-genome duplications

@@ -143,6 +143,13 @@ test_that("a block is never split, and only neighbouring blocks are joined", {
   expect_equal(nested$blocks[2], "1,2")
 })
 
+test_that("a block on both sides of the given region gives one region on each side", {
+  toy <- toy_syn(c(spA1 = 200), toy_block(1L, "spA1", 98:103, "spA1", c(85:87, 115:117)))
+  one <- find_regions(toy, "spA1_100", flank = 5)$regions
+  expect_setequal(one$region[-1], c("spA1:85000-87500", "spA1:115000-117500"))
+  expect_equal(one$blocks[-1], c("1", "1"))
+})
+
 test_that("regions on both sides of the given region stay apart, and are ranked", {
   toy <- toy_syn(c(spA1 = 200, spB1 = 200), rbind(
     toy_block(1L, "spA1", 96:104, "spB1", 1:9),
@@ -176,7 +183,10 @@ test_that("a region without any partner gives only the package's own warnings", 
 })
 
 test_that("find_regions() rejects wrong arguments", {
-  expect_error(find_regions(syn, "no_such_gene"), "no such gene")
+  expect_error(find_regions(syn, "no_such_gene"), "no such gene: no_such_gene$")
+  for (region in c("spA_Chr1: 10000 - 50000", "spA_Chr1:1e4-5e4", "spA_Chr1:10000")) {
+    expect_error(find_regions(syn, region), "Write a region as chromosome:start-end")
+  }
   expect_error(find_regions(syn, "spX_Chr1:1-100"), "no such chromosome")
   expect_error(find_regions(syn, "spA_Chr1:1-2"), "no whole gene in the region")
   expect_error(find_regions(syn, c("spA_g008", "spA_g012")), "single region or gene ID")

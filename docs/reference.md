@@ -74,7 +74,7 @@ find_regions(syn, region, flank = 10)
 | `region` | Region such as `"spA_Chr1:10000-50000"`. Only genes that lie entirely in it are used. A gene ID stands for the region around that gene |
 | `flank` | Number of genes to include on each side of the gene. Used only when `region` is a gene ID |
 
-A listed region covers the partners of the genes in the region you give, not whole MCScanX blocks. Partners in the same block are always in one region. Different blocks are joined if they overlap or lie within 25 genes of each other, because an inversion, for example, breaks one stretch into several blocks.
+A listed region covers the partners of the genes in the region you give, not whole MCScanX blocks. Partners in the same block are in one region, except when they lie on both sides of the region you give: then there is one region on each side. Different blocks are joined if they overlap or lie within 25 genes of each other, because an inversion, for example, breaks one stretch into several blocks.
 
 If no region is collinear with it, you get a warning and only the region you gave is listed.
 
