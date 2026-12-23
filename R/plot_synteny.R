@@ -176,6 +176,26 @@ plot_synteny <- function(
         colour = "black",
         linewidth = 0.2
       ) +
+      # リボンの上の名前も読めるように、リボンの行き先が透けて見える白い下地を敷く。隣の名前を隠さないよう、文字より先に下地だけを描く
+      geom_label(
+        aes(
+          x = label_x,
+          y = y + side * 0.23,
+          label = short_id,
+          hjust = (1 - side) / 2,
+          fontface = label_face
+        ),
+        data = names_drawn,
+        angle = 90,
+        vjust = 0.5,
+        size = LABEL_PT / .pt,
+        family = font,
+        colour = NA,
+        fill = alpha("white", 0.8),
+        label.padding = unit(0.25, "mm"),
+        label.r = unit(0.4, "mm"),
+        show.legend = FALSE
+      ) +
       geom_text(
         aes(
           x = label_x,
