@@ -9,7 +9,7 @@ MCScanX.gggenomes is an R package that draws microsynteny from [MCScanX](https:/
 
 ![Microsynteny around FLC in Arabidopsis thaliana and A. lyrata](docs/images/FLC_synteny.svg)
 
-The region around *FLC* (AT5G10140) in *Arabidopsis thaliana* and the collinear region in *A. lyrata*. The [example pipeline](docs/example-pipeline.md) shows how to make this figure.
+The region around *FLC* (AT5G10140) in *Arabidopsis thaliana* and the collinear region in *A. lyrata*. The [example](docs/example-pipeline.md) shows how to make this figure.
 
 ## Installation
 
@@ -98,7 +98,7 @@ To choose regions, look at `n_genes`, the number of genes in region 1 that have 
 
 The gene names are spaced for a figure 330 mm wide. Use a height of 143 mm for two tracks, and 99 + 52 × (number of tracks − 1) mm for more. A track has room for the names of about 68 genes. With more, the names may overlap and you get a warning. The default font is Helvetica Neue; choose another with `font` if it is not installed.
 
-See the [function reference](docs/reference.md) for all arguments and return values. The [example pipeline](docs/example-pipeline.md) covers every step from downloading genome data and running MCScanX to drawing the figure.
+See the [function reference](docs/reference.md) for all arguments and return values. For an example with real genomes, see the [*FLC* example](docs/example-pipeline.md).
 
 ## Reading the figure
 
