@@ -72,7 +72,7 @@ find_regions(syn, region, flank = 10)
 |---|---|
 | `syn` | Result of `parse_MCScanX()` |
 | `region` | Region such as `"spA_Chr1:10000-50000"`. Only genes that lie entirely in it are used. A gene ID stands for the region around that gene |
-| `flank` | Number of genes to include on each side of the gene. Used only when `region` is a gene ID |
+| `flank` | Number of genes to include on each side of the gene. Used only when `region` is a gene ID. The region is widened, if needed, to include all tandem duplicates of the gene |
 
 A listed region covers the partners of the genes in the region you give, not whole MCScanX blocks. Partners in the same block are in one region, except when they lie on both sides of the region you give: then there is one region on each side. Different blocks are joined if they overlap or lie within 25 genes of each other, because an inversion, for example, breaks one stretch into several blocks.
 
@@ -88,7 +88,7 @@ An object to give to `plot_synteny()`. It also holds the result of `parse_MCScan
 | `genome` | Genome |
 | `n_genes` | Number of genes in the region you gave that have a partner in this region. This is the main ranking criterion |
 | `n_partners` | Number of partner genes in this region |
-| `has_focus` | `TRUE` if the gene you gave has a partner here. `NA` if you gave a region |
+| `has_focus` | `TRUE` if the gene you gave, or a copy in its tandem array, has a partner here. `NA` if you gave a region |
 | `orientation` | `plus` if the region runs in the same direction as the region you gave, `minus` if it is reversed |
 | `max_block_pairs` | Number of pairs in the largest MCScanX block involved |
 | `blocks` | Numbers of the MCScanX blocks involved. For a pair found in several blocks, only the largest is listed |
@@ -115,10 +115,10 @@ plot_synteny(
 |---|---|
 | `found` | Result of `find_regions()` |
 | `show` | Numbers of the regions to draw, from top to bottom, for example `c(2, 3)`. By default all of them are drawn. Region 1, the one you gave, is always drawn at the top, unless you include 1 to put it elsewhere, as in `c(2, 1, 3)` |
-| `focus` | ID of the gene to highlight together with its partners. By default the gene you gave to `find_regions()`. `NULL` highlights none |
+| `focus` | ID of the gene to highlight together with its tandem duplicates and partners. By default the gene you gave to `find_regions()`. `NULL` highlights none |
 | `labels` | Species names by genome, drawn in italics, for example `c(spA = "Species a")`. Other genomes keep their own name |
-| `shorten` | Function that shortens gene IDs in the figure |
-| `colours` | Colours of collinear genes, genes without a partner, and the focal gene, in this order |
+| `shorten` | Function that shortens gene IDs in the figure. IDs that would become the same within a genome are kept in full |
+| `colours` | Colours of collinear genes, genes without a partner, and the focal gene with its partners, in this order |
 | `ribbon_colour` | Colour of the ribbons |
 | `curve` | Curvature of the ribbons; 0 makes them straight |
 | `font` | Font of all text |

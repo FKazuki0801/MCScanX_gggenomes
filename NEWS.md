@@ -1,3 +1,14 @@
+# MCScanX.gggenomes 0.4.0
+
+- `plot_synteny()` highlights the focal gene and its partners together with their tandem duplicates. The legend says "Focal tandem array" when several copies of the focal gene are shown.
+- `has_focus` in the list from `find_regions()` is `TRUE` if the given gene or any of its tandem duplicates has a partner. This can change the order of the regions. When a gene matches several tandem duplicates, MCScanX keeps only one representative pair, so the other copies appeared to have no partners before.
+- `find_regions()` widens the region around a gene, if needed, to include all its tandem duplicates.
+- The help pages show links, code and lists as intended.
+- `plot_synteny()` writes the focal gene in the legend with the same name as in the figure when `shorten` gives several genes the same name.
+- `plot_synteny()` stops with a clear message if `colours` does not have three colours or `labels` has no names. Labels without names were ignored before.
+- `find_regions()` no longer accepts a `flank` that is not a whole number, or a region without digits such as `Chr1:,-10000`.
+- `parse_MCScanX()` stops if `.collinearity` contains pairs of a block that has no `## Alignment` line.
+
 # MCScanX.gggenomes 0.3.0
 
 - `find_regions()` no longer splits an MCScanX block into several regions, except when its genes lie on both sides of the given region. The `max_gap` argument, which could do so, is gone. Different blocks are joined if they overlap or lie within 25 genes of each other.

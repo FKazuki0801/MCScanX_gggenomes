@@ -6,7 +6,10 @@
 #' * Filled genes have a collinear partner in another track that is drawn.
 #' * White genes, marked with `*`, have none there; they may still have homologs
 #'   elsewhere.
-#' * A focal gene and its partners are drawn in the third colour.
+#' * A focal gene and its partners, including those linked to it by way of another
+#'   track, are drawn in the third colour together with the other copies in their
+#'   tandem arrays. When a gene matches several tandem duplicates, MCScanX keeps
+#'   only one representative pair.
 #' * A black line joins the names of tandem duplicates, and one ribbon spans the
 #'   whole array.
 #' * "(rev.)" marks regions drawn right to left because they run opposite to the
@@ -21,14 +24,15 @@
 #' @param show Numbers of the regions to draw, from top to bottom, as printed in
 #'   `found`. By default all of them. Region 1, the one given to
 #'   [find_regions()], is always drawn: at the top, unless `show` places it.
-#' @param focus ID of the gene to highlight together with its partners. By default
-#'   the gene given to [find_regions()]; `NULL` highlights none.
+#' @param focus ID of the gene to highlight together with its tandem duplicates and
+#'   partners. By default the gene given to [find_regions()]; `NULL` highlights
+#'   none.
 #' @param labels Species names by genome, drawn in italics, e.g.
 #'   `c(spA = "Species a")`. Other genomes keep their own name, upright.
 #' @param shorten Function that shortens gene IDs for display. IDs that would
 #'   become the same within a genome are kept in full.
 #' @param colours Three colours: collinear genes, genes without a partner, and
-#'   the focal gene.
+#'   the focal gene with its partners.
 #' @param ribbon_colour Colour of the ribbons.
 #' @param curve Curvature of the ribbons; 0 draws them straight.
 #' @param font Font family.
@@ -61,6 +65,11 @@ plot_synteny <- function(
   curve = 5,
   font = "Helvetica Neue"
 ) {
+  stopifnot(
+    "colours must be three colours" = length(colours) == 3,
+    "labels must be named by genome, such as c(spA = \"Species a\")" =
+      is.null(labels) || !is.null(names(labels))
+  )
   tracks <- read_tracks(found, show, focus)
   shown <- tracks$genes
   pairs <- tracks$pairs
@@ -72,13 +81,18 @@ plot_synteny <- function(
   ribbons <- ribbon_table(shown, pairs, focal, ribbon_colour, colours[3])
   genes <- gene_table(shown, pairs, focal, shorten, colours[3])
 
+  # 短縮名が重なる遺伝子は図では元の ID で書くので、凡例もそれに合わせる
+  focus_label <- if (!is.null(focus)) {
+    coalesce(genes$short_id[match(focus, genes$feat_id)], shorten(focus))
+  }
+  focus_copies <- copies_of(shown, focus)
   classes <- c(
     "Collinear with another shown track",
     "No collinear link to shown tracks (*)",
     str_c(
-      "Focal gene",
-      if (!is.null(focus)) str_c(" (", shorten(focus), ")"),
-      if (nrow(focal) > 1) " & collinear partners"
+      if (length(focus_copies) > 1) "Focal tandem array" else "Focal gene",
+      if (!is.null(focus)) str_c(" (", focus_label, ")"),
+      if (!all(focal$gene %in% focus_copies)) " & collinear partners"
     )
   )
   genes$class <- factor(classes[c(3, 1, 2)[genes$priority]], levels = classes)
@@ -374,7 +388,8 @@ min_or_na <- function(x) if (length(x) > 0) min(x) else x[NA_integer_]
 max_or_na <- function(x) if (length(x) > 0) max(x) else x[NA_integer_]
 
 # 上位ヒット数の上限などで遠縁種との直接ペアが落ちることがあるため、注目トラックから上下方向へ単調にペアをたどり、
-# 折り返しで隣接パラログを巻き込まずに、注目遺伝子とつながる遺伝子を拾う
+# 折り返しで隣接パラログを巻き込まずに、注目遺伝子とつながる遺伝子を拾う。
+# ペアは並びの代表にしか残らないことが多いので、どのトラックでもタンデム重複の並び全体に広げてからたどる
 focal_partners <- function(shown, pairs, focus) {
   start <- shown |>
     filter(gene %in% focus) |>
@@ -387,20 +402,32 @@ focal_partners <- function(shown, pairs, focus) {
     track2 = "track",
     gene2 = "gene1"
   )
-  distinct(bind_rows(follow(start, upwards), follow(start, edges)))
+  distinct(bind_rows(
+    follow(start, upwards, shown),
+    follow(start, edges, shown)
+  ))
 }
 
-follow <- function(nodes, edges) {
+follow <- function(nodes, edges, shown) {
+  nodes <- add_copies(nodes, shown)
   repeat {
     step <- edges |>
       inner_join(nodes, by = c("track", gene1 = "gene")) |>
       select(track = "track2", gene = "gene2")
-    merged <- distinct(bind_rows(nodes, step))
+    merged <- add_copies(distinct(bind_rows(nodes, step)), shown)
     if (nrow(merged) == nrow(nodes)) {
       return(nodes)
     }
     nodes <- merged
   }
+}
+
+# 同じトラックに表示される、同じ並びのコピーを加える
+add_copies <- function(nodes, shown) {
+  in_array <- filter(shown, !is.na(array))
+  arrays <- semi_join(in_array, nodes, by = c("track", "gene"))
+  copies <- semi_join(in_array, arrays, by = c("track", "array"))
+  distinct(bind_rows(nodes, select(copies, "track", "gene")))
 }
 
 # 間のトラックの遺伝子を経由してつながる組（何段経由でも）。直接のリボンを省くのに使う
@@ -471,7 +498,7 @@ ribbon_table <- function(shown, pairs, focal, ribbon_colour, focal_colour) {
     arrange(is_focal)
 }
 
-# priority: 1 = 注目遺伝子とその相手、2 = 対応のある遺伝子、3 = 対応のない遺伝子
+# priority: 1 = 注目遺伝子とその相手（それぞれのタンデム重複を含む）、2 = 対応のある遺伝子、3 = 対応のない遺伝子
 gene_table <- function(shown, pairs, focal, shorten, focal_colour) {
   collinear <- bind_rows(
     select(pairs, "track", gene = "gene1"),

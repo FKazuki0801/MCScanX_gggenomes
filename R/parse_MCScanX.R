@@ -111,6 +111,15 @@ read_collinearity <- function(path, genes) {
       call. = FALSE
     )
   }
+  # ヘッダーのない block のペアは向きが分からず、下のペア数の照合でも数えられない
+  stray <- setdiff(pairs$block, headers$block)
+  if (length(stray) > 0) {
+    stop(
+      "pairs without an '## Alignment' line in <prefix>.collinearity: block ",
+      stray[1],
+      call. = FALSE
+    )
+  }
   # ペアの数がヘッダーの N= と違えば、ファイルが途中で切れている
   n_read <- tabulate(match(pairs$block, headers$block), nrow(headers))
   if (any(n_read != headers$n_pairs)) {

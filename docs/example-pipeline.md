@@ -79,7 +79,7 @@ ggplot2::ggsave(
 
 ![Figure with four tracks, including the duplicated regions](images/FLC_synteny_all.svg)
 
-In region 3, AT5G65050, the partner of *FLC*, is in a tandem array with AT5G65060, AT5G65070 and AT5G65080. The README explains the symbols under [Reading the figure](../README.md#reading-the-figure).
+In region 3, AT5G65050, the partner of *FLC*, is in a tandem array with AT5G65060, AT5G65070 and AT5G65080, so the whole array is red. The red genes in region 4 are partners of genes in this array, not of *FLC* itself, so `has_focus` is `FALSE` for that region. The README explains the symbols under [Reading the figure](../README.md#reading-the-figure).
 
 ## References
 

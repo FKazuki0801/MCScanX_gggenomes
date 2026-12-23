@@ -17,23 +17,24 @@ plot_synteny(
 )
 }
 \arguments{
-\item{found}{Result of [find_regions()].}
+\item{found}{Result of \code{\link[=find_regions]{find_regions()}}.}
 
 \item{show}{Numbers of the regions to draw, from top to bottom, as printed in
-`found`. By default all of them. Region 1, the one given to
-[find_regions()], is always drawn: at the top, unless `show` places it.}
+\code{found}. By default all of them. Region 1, the one given to
+\code{\link[=find_regions]{find_regions()}}, is always drawn: at the top, unless \code{show} places it.}
 
-\item{focus}{ID of the gene to highlight together with its partners. By default
-the gene given to [find_regions()]; `NULL` highlights none.}
+\item{focus}{ID of the gene to highlight together with its tandem duplicates and
+partners. By default the gene given to \code{\link[=find_regions]{find_regions()}}; \code{NULL} highlights
+none.}
 
 \item{labels}{Species names by genome, drawn in italics, e.g.
-`c(spA = "Species a")`. Other genomes keep their own name, upright.}
+\code{c(spA = "Species a")}. Other genomes keep their own name, upright.}
 
 \item{shorten}{Function that shortens gene IDs for display. IDs that would
 become the same within a genome are kept in full.}
 
 \item{colours}{Three colours: collinear genes, genes without a partner, and
-the focal gene.}
+the focal gene with its partners.}
 
 \item{ribbon_colour}{Colour of the ribbons.}
 
@@ -45,23 +46,28 @@ the focal gene.}
 A ggplot object.
 }
 \description{
-Draws regions listed by [find_regions()], one track each. All tracks share one
+Draws regions listed by \code{\link[=find_regions]{find_regions()}}, one track each. All tracks share one
 physical scale, so gene lengths and distances can be compared between them.
 }
 \details{
-* Filled genes have a collinear partner in another track that is drawn.
-* White genes, marked with `*`, have none there; they may still have homologs
-  elsewhere.
-* A focal gene and its partners are drawn in the third colour.
-* A black line joins the names of tandem duplicates, and one ribbon spans the
-  whole array.
-* "(rev.)" marks regions drawn right to left because they run opposite to the
-  region with the focal gene, or to the top one if there is none. This alone
-  does not show an inversion.
+\itemize{
+\item Filled genes have a collinear partner in another track that is drawn.
+\item White genes, marked with \code{*}, have none there; they may still have homologs
+elsewhere.
+\item A focal gene and its partners, including those linked to it by way of another
+track, are drawn in the third colour together with the other copies in their
+tandem arrays. When a gene matches several tandem duplicates, MCScanX keeps
+only one representative pair.
+\item A black line joins the names of tandem duplicates, and one ribbon spans the
+whole array.
+\item "(rev.)" marks regions drawn right to left because they run opposite to the
+region with the focal gene, or to the top one if there is none. This alone
+does not show an inversion.
+}
 
 The gene names are spaced for a figure 330 mm wide. A good height is
 99 mm + 44 mm for two tracks, and 99 mm + 52 mm per gap between tracks for
-more. Save with `ggsave(device = cairo_pdf)` to embed the font.
+more. Save with \code{ggsave(device = cairo_pdf)} to embed the font.
 }
 \examples{
 dir <- system.file("extdata", package = "MCScanX.gggenomes")

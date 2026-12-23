@@ -7,39 +7,40 @@
 find_regions(syn, region, flank = 10)
 }
 \arguments{
-\item{syn}{Result of [parse_MCScanX()].}
+\item{syn}{Result of \code{\link[=parse_MCScanX]{parse_MCScanX()}}.}
 
-\item{region}{A region such as `"spA_Chr1:10000-50000"`. Only genes that lie
+\item{region}{A region such as \code{"spA_Chr1:10000-50000"}. Only genes that lie
 entirely in it are used. A gene ID stands for the region around that gene.}
 
-\item{flank}{Number of genes on each side when `region` is a gene ID.}
+\item{flank}{Number of genes on each side when \code{region} is a gene ID. The region
+is widened, if needed, to include all tandem duplicates of the gene.}
 }
 \value{
-An object for [plot_synteny()]. It also holds `syn`, from which the genes
-  and ribbons are drawn, but printing it shows only the list of regions. For a
-  result called `found`, the list is the data frame `found$regions`, with one row
-  per region: the given region in the first row, with only `region` and `genome`
-  filled in, then the regions collinear with it, best first. The columns are
-  \describe{
-    \item{`region`}{The region as `chromosome:start-end`.}
-    \item{`genome`}{Genome.}
-    \item{`n_genes`}{Number of genes in the given region that have a partner in
-      this region.}
-    \item{`n_partners`}{Number of partner genes in this region.}
-    \item{`has_focus`}{`TRUE` if the given gene has a partner here. `NA` if a
-      region was given.}
-    \item{`orientation`}{`plus` if the region runs in the same direction as the
-      given region, `minus` if it is reversed.}
-    \item{`max_block_pairs`}{Number of pairs in the largest MCScanX block
-      involved.}
-    \item{`blocks`}{Numbers of the MCScanX blocks involved. For a pair found in
-      several blocks, only the largest is listed.}
-  }
+An object for \code{\link[=plot_synteny]{plot_synteny()}}. It also holds \code{syn}, from which the genes
+and ribbons are drawn, but printing it shows only the list of regions. For a
+result called \code{found}, the list is the data frame \code{found$regions}, with one row
+per region: the given region in the first row, with only \code{region} and \code{genome}
+filled in, then the regions collinear with it, best first. The columns are
+\describe{
+\item{\code{region}}{The region as \code{chromosome:start-end}.}
+\item{\code{genome}}{Genome.}
+\item{\code{n_genes}}{Number of genes in the given region that have a partner in
+this region.}
+\item{\code{n_partners}}{Number of partner genes in this region.}
+\item{\code{has_focus}}{\code{TRUE} if the given gene, or a copy in its tandem array,
+has a partner here. \code{NA} if a region was given.}
+\item{\code{orientation}}{\code{plus} if the region runs in the same direction as the
+given region, \code{minus} if it is reversed.}
+\item{\code{max_block_pairs}}{Number of pairs in the largest MCScanX block
+involved.}
+\item{\code{blocks}}{Numbers of the MCScanX blocks involved. For a pair found in
+several blocks, only the largest is listed.}
+}
 }
 \description{
 Looks up the collinear partners of the genes in a region in all genomes and
 groups them into regions. The result is a numbered list of regions, from which
-[plot_synteny()] draws those you choose.
+\code{\link[=plot_synteny]{plot_synteny()}} draws those you choose.
 }
 \details{
 A region covers the partners of the genes in the given region, not whole MCScanX
@@ -50,7 +51,7 @@ inversion, for example, breaks one stretch into several blocks.
 
 Regions are ranked by the number of genes with a partner in them. The first one
 is not necessarily orthologous: blocks left by old whole-genome duplications
-are collinear, too. Compare `n_genes` and `has_focus`.
+are collinear, too. Compare \code{n_genes} and \code{has_focus}.
 }
 \examples{
 dir <- system.file("extdata", package = "MCScanX.gggenomes")

@@ -1,7 +1,7 @@
 # MCScanX.gggenomes
 
 > [!IMPORTANT]
-> **This package was vibe coded.** An AI (Claude Code) wrote the code from a researcher's instructions. Check the figures against your own data before you use them in a paper.
+> **This package was vibe coded.** The code was written with AI (Claude Code and Gemini) from a researcher's instructions. Check the figures against your own data before you use them in a paper.
 
 English | [日本語](README.ja.md)
 
@@ -84,7 +84,7 @@ ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203,
 3 spB_Chr1:28620-123795    spB      14         14      TRUE        plus              27      0
 ```
 
-To choose regions, look at `n_genes`, the number of genes in region 1 that have a partner there, and at `has_focus`, which is `TRUE` if the gene you gave has a partner there. The [function reference](docs/reference.md#find_regions) explains the other columns.
+To choose regions, look at `n_genes`, the number of genes in region 1 that have a partner there, and at `has_focus`, which is `TRUE` if the gene you gave, or one of its tandem duplicates, has a partner there. The [function reference](docs/reference.md#find_regions) explains the other columns.
 
 - `region` is a region such as `"spA_Chr1:10000-50000"`, or a gene ID, which stands for the region around that gene. Only genes that lie entirely in the region are used.
 - `flank` is the number of genes to include on each side of the gene. It is used only with a gene ID. The default is 10.
@@ -106,7 +106,7 @@ See the [function reference](docs/reference.md) for all arguments and return val
 - Filled genes have a collinear partner in another track. White genes, marked with `*`, have none in the tracks shown, but may have homologs elsewhere.
 - Collinear genes are not always orthologs. Paralogs from old whole-genome duplications are collinear too, so compare the number of matched genes (`n_genes`) between the regions listed by `find_regions()`.
 - "(rev.)" marks a region drawn right to left because it runs opposite to the region with the focal gene, or to the top region if no gene is highlighted. This alone does not show an inversion.
-- A black line joins the names of tandem duplicates, and one ribbon covers the whole array.
+- A black line joins the names of tandem duplicates, and one ribbon covers the whole array. When a gene matches several tandem duplicates, MCScanX keeps only one representative pair, so the focal gene and its partners are highlighted together with all copies in their arrays.
 
 ## Citation
 

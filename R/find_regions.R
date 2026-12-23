@@ -17,7 +17,8 @@
 #' @param syn Result of [parse_MCScanX()].
 #' @param region A region such as `"spA_Chr1:10000-50000"`. Only genes that lie
 #'   entirely in it are used. A gene ID stands for the region around that gene.
-#' @param flank Number of genes on each side when `region` is a gene ID.
+#' @param flank Number of genes on each side when `region` is a gene ID. The region
+#'   is widened, if needed, to include all tandem duplicates of the gene.
 #'
 #' @return An object for [plot_synteny()]. It also holds `syn`, from which the genes
 #'   and ribbons are drawn, but printing it shows only the list of regions. For a
@@ -30,8 +31,8 @@
 #'     \item{`n_genes`}{Number of genes in the given region that have a partner in
 #'       this region.}
 #'     \item{`n_partners`}{Number of partner genes in this region.}
-#'     \item{`has_focus`}{`TRUE` if the given gene has a partner here. `NA` if a
-#'       region was given.}
+#'     \item{`has_focus`}{`TRUE` if the given gene, or a copy in its tandem array,
+#'       has a partner here. `NA` if a region was given.}
 #'     \item{`orientation`}{`plus` if the region runs in the same direction as the
 #'       given region, `minus` if it is reversed.}
 #'     \item{`max_block_pairs`}{Number of pairs in the largest MCScanX block
@@ -50,7 +51,7 @@
 find_regions <- function(syn, region, flank = 10) {
   stopifnot(
     "region must be a single region or gene ID" = is_string(region),
-    "flank must be a single number of genes, 0 or more" = is_count(flank)
+    "flank must be a single whole number of genes, 0 or more" = is_count(flank)
   )
   focus <- NULL
   if (region %in% syn$genes$gene) {
@@ -68,7 +69,7 @@ find_regions <- function(syn, region, flank = 10) {
 
   place <- read_region(region)
   window <- genes_in(syn$genes, region)
-  partners <- partner_regions(window, syn, focus)
+  partners <- partner_regions(window, syn, copies_of(syn$genes, focus))
   if (nrow(partners) == 0) {
     warning("no region is collinear with ", region, call. = FALSE)
   }
@@ -107,9 +108,11 @@ print.found_regions <- function(x, ...) {
 }
 
 is_string <- function(x) is.character(x) && length(x) == 1 && !is.na(x)
-is_count <- function(x) is.numeric(x) && length(x) == 1 && !is.na(x) && x >= 0
+is_count <- function(x) {
+  is.numeric(x) && length(x) == 1 && is.finite(x) && x >= 0 && x == floor(x)
+}
 
-REGION <- "^(.+):([0-9,]+)-([0-9,]+)$"
+REGION <- "^(.+):([0-9][0-9,]*)-([0-9][0-9,]*)$"
 
 read_region <- function(region) {
   parts <- str_match(region, REGION)
@@ -117,14 +120,30 @@ read_region <- function(region) {
   list(chr = parts[2], start = bounds[1], end = bounds[2])
 }
 
+# ペアはタンデム重複の代表にしか残らないことが多いので、flank が小さくても代表が外れないよう、並び全体を必ず含める
 region_around <- function(genes, gene_id, flank) {
   centre <- filter(genes, gene == gene_id)
+  copies <- genes$order[genes$gene %in% copies_of(genes, gene_id)]
   around <- filter(
     genes,
     chr == centre$chr,
-    between(order, centre$order - flank, centre$order + flank)
+    between(
+      order,
+      min(copies, centre$order - flank),
+      max(copies, centre$order + flank)
+    )
   )
   sprintf("%s:%.0f-%.0f", centre$chr, min(around$start), max(around$end))
+}
+
+# 注目遺伝子と、同じタンデム重複の並びにあるコピー。MCScanX は並びの代表とのペアしか残さないことが多いので、
+# どのコピーを指定しても相手が見つかるよう、並び全体を注目遺伝子として扱う
+copies_of <- function(genes, focus) {
+  if (is.null(focus)) {
+    return(NULL)
+  }
+  arrays <- genes$array[genes$gene %in% focus]
+  union(focus, genes$gene[genes$array %in% arrays[!is.na(arrays)]])
 }
 
 # 領域に完全に収まる遺伝子。端にかかるだけの遺伝子は、指定していない範囲まで描くことになるので除く
@@ -177,7 +196,7 @@ partner_regions <- function(window, syn, focus) {
       end = max(end),
       n_genes = n_distinct(gene1),
       n_partners = n_distinct(gene2),
-      has_focus = if (is.null(focus)) NA else any(gene1 == focus),
+      has_focus = if (is.null(focus)) NA else any(gene1 %in% focus),
       orientation = if_else(
         runs_opposite(order1, order, orientation),
         "minus",

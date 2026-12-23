@@ -7,33 +7,35 @@
 parse_MCScanX(prefix, out = prefix)
 }
 \arguments{
-\item{prefix}{Path and prefix given to MCScanX, e.g. `"MCScanX"`.}
+\item{prefix}{Path and prefix given to MCScanX, e.g. \code{"MCScanX"}.}
 
 \item{out}{Path and prefix of the files to write.}
 }
 \value{
-A list of two tibbles: `genes` (one row per gene; `array` numbers the
-  tandem arrays) and `links` (one row per collinear pair and direction; a pair
-  found in several blocks is kept once, from the largest block).
+A list of two tibbles: \code{genes} (one row per gene; \code{array} numbers the
+tandem arrays) and \code{links} (one row per collinear pair and direction; a pair
+found in several blocks is kept once, from the largest block).
 }
 \description{
 Reads the input and output files of an MCScanX run, writes them as three
-tables, and returns the data that [find_regions()] needs.
+tables, and returns the data that \code{\link[=find_regions]{find_regions()}} needs.
 }
 \details{
-The files read are `<prefix>.gff` (the gene positions given to MCScanX),
-`<prefix>.collinearity`, and `<prefix>.tandem`. Without `<prefix>.tandem`
-(MCScanX run with `-a`), a warning is given and tandem duplicates are not
+The files read are \verb{<prefix>.gff} (the gene positions given to MCScanX),
+\verb{<prefix>.collinearity}, and \verb{<prefix>.tandem}. Without \verb{<prefix>.tandem}
+(MCScanX run with \code{-a}), a warning is given and tandem duplicates are not
 marked.
 
 The files written, replacing any that exist, are
-* `<out>_genes.tsv.gz`: one row per gene, with its rank along the chromosome
-  (`order`);
-* `<out>_blocks.tsv.gz`: one row per collinear block;
-* `<out>_links.tsv.gz`: one row per collinear gene pair.
+\itemize{
+\item \verb{<out>_genes.tsv.gz}: one row per gene, with its rank along the chromosome
+(\code{order});
+\item \verb{<out>_blocks.tsv.gz}: one row per collinear block;
+\item \verb{<out>_links.tsv.gz}: one row per collinear gene pair.
+}
 
-The genome is the chromosome name without its final number and `_Chr`:
-`spA_Chr01` belongs to `spA`, and `Sa01` to `Sa`.
+The genome is the chromosome name without its final number and \verb{_Chr}:
+\code{spA_Chr01} belongs to \code{spA}, and \code{Sa01} to \code{Sa}.
 }
 \examples{
 dir <- system.file("extdata", package = "MCScanX.gggenomes")

@@ -236,13 +236,13 @@ test_that("plot_synteny() draws only what find_regions() lists", {
   expect_warning(plot_synteny(found, focus = "spA_g030", font = "sans"), "not in the regions shown")
 })
 
-test_that("focal partners, tandem copies and genes without a partner are told apart", {
+test_that("focal genes with their tandem copies, collinear genes and genes without a partner are told apart", {
   tracks <- read_tracks(found, show)
   focal <- focal_partners(tracks$genes, tracks$pairs, found$focus)
-  expect_setequal(focal$gene, c("spA_g012", "spB_g012", "spC_g019"))
+  expect_setequal(focal$gene, c("spA_g011", "spA_g012", "spB_g012", "spC_g019"))
   genes <- gene_table(tracks$genes, tracks$pairs, focal, identity, "red")
   priority <- setNames(genes$priority, genes$feat_id)
-  expect_equal(unname(priority[c("spA_g012", "spA_g011", "spA_g005")]), 1:3)
+  expect_equal(unname(priority[c("spA_g012", "spA_g011", "spA_g010", "spA_g005")]), c(1, 1, 2, 3))
 })
 
 test_that("colliding short names fall back to the full ID", {

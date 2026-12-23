@@ -1,6 +1,6 @@
 Package: MCScanX.gggenomes
 Title: Draw Microsynteny from 'MCScanX' Results with 'gggenomes'
-Version: 0.3.0
+Version: 0.4.0
 Author: Kazuki Fukushima
 Maintainer: ORPHANED
 Description: Finds the regions that are collinear with a focal gene or region in
@@ -22,4 +22,5 @@ Suggests:
     testthat (>= 3.0.0),
     withr
 Config/testthat/edition: 3
+Config/roxygen2/markdown: TRUE
 Config/roxygen2/version: 8.1.2
