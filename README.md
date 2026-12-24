@@ -53,7 +53,7 @@ The MCScanX input does not contain the strand of the genes. To draw genes as arr
 syn <- parse_MCScanX("MCScanX", strand = c("At.gff3.gz", "Al.gff3.gz"))
 ```
 
-The gene IDs must be the same as in `MCScanX.gff`. In GFF3 files, they are looked up in `ID`, `Name`, `gene_id`, `transcript_id`, `protein_id`, `locus_tag` and `gene`, and a prefix such as `gene:` is ignored. If the strand of a gene is not found, or the gene is on both strands, you get a warning and the gene is drawn as a box.
+The gene IDs must be the same as in `MCScanX.gff`. In GFF3 files, they are looked up in `ID`, `Name`, `gene_id`, `transcript_id`, `protein_id`, `locus_tag` and `gene`, and a prefix such as `gene:` is ignored. If you changed the gene IDs for MCScanX, the original GFF3 file does not match. Write a BED file with the changed IDs instead. If the strand of a gene is not found, or the gene is on both strands, you get a warning and the gene is drawn as a box.
 
 ## Output tables
 

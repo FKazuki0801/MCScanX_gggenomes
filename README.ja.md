@@ -53,7 +53,7 @@ MCScanX の入力には遺伝子の転写の向き（strand）が含まれてい
 syn <- parse_MCScanX("MCScanX", strand = c("At.gff3.gz", "Al.gff3.gz"))
 ```
 
-遺伝子 ID は `MCScanX.gff` のものと一致している必要があります。GFF3 ファイルでは `ID`、`Name`、`gene_id`、`transcript_id`、`protein_id`、`locus_tag`、`gene` から遺伝子 ID を探し、`gene:` のような接頭辞は無視します。向きが見つからない遺伝子や、両方の鎖にある遺伝子があると警告が出て、その遺伝子は箱で描画されます。
+遺伝子 ID は `MCScanX.gff` のものと一致している必要があります。GFF3 ファイルでは `ID`、`Name`、`gene_id`、`transcript_id`、`protein_id`、`locus_tag`、`gene` から遺伝子 ID を探し、`gene:` のような接頭辞は無視します。MCScanX 用に遺伝子 ID を変えた場合は、元の GFF3 ファイルとは一致しません。変更後の ID で BED ファイルを作り、それを指定してください。向きが見つからない遺伝子や、両方の鎖にある遺伝子があると警告が出て、その遺伝子は箱で描画されます。
 
 ## 出力される表
 

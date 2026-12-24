@@ -15,20 +15,23 @@ Ensembl で配布されている次のデータを使いました。
 | *A. thaliana* Col-0 | TAIR12（GCA_978657495.1） | [GenBank、Ensembl 2026_06](https://ftp.ebi.ac.uk/pub/ensemblorganisms/GCA/978/657/495/1/genbank/2026_06/geneset/) |
 | *A. lyrata* subsp. *lyrata* | v.1.0（GCA_000004255.1） | [JGI、Ensembl 2025_06](https://ftp.ebi.ac.uk/pub/ensemblorganisms/GCA/000/004/255/1/community_jgi/2025_06/geneset/) |
 
-1遺伝子につき代表の転写産物を1つ選び、染色体名を `At_Chr1` や `Al_Chr1` のように種の接頭辞付きに変えました。*A. thaliana* の遺伝子 ID は `AT5G10140` の形に短くし、*A. lyrata* は8本の染色体にある遺伝子だけを使いました。両種のタンパク質を DIAMOND で総当たりに比較し（E-value 1e-10 以下、1遺伝子あたり5件まで）、MCScanX を既定の設定で実行しました。実行方法は [MCScanX の README](https://github.com/wyp1125/MCScanX) を参照してください。
+1遺伝子につき代表の転写産物（GFF3 で `Ensembl_canonical` のタグが付いたもの）を1つ選び、染色体名を `At_Chr1` や `Al_Chr1` のように種の接頭辞付きに変えました。*A. thaliana* の遺伝子 ID は `AT5G10140` の形に短くし、*A. lyrata* は8本の染色体にある遺伝子だけを使いました。両種のタンパク質を DIAMOND 2.2.9 で総当たりに比較し（E-value 1e-10 以下、1遺伝子あたり5件まで）、MCScanX を既定の設定で実行しました。実行方法は [MCScanX の README](https://github.com/wyp1125/MCScanX) を参照してください。
 
-以下では、`mcscanx` フォルダに次の3つのファイルがあるものとします。
+各遺伝子の転写の向きは、`Al_At.gff` と同じ遺伝子 ID で BED ファイルに書き出しました。*A. thaliana* の元の GFF3 ファイルでは、ID が `gene-TAIR12_TAIR12_AT5G10140` のように長く、短くした ID と一致しないためです。
+
+以下では、`mcscanx` フォルダに次の4つのファイルがあるものとします。
 
 - `Al_At.gff`
 - `Al_At.collinearity`
 - `Al_At.tandem`
+- `Al_At.bed`
 
 ## 2. collinear な領域の一覧
 
 ```r
 library(MCScanX.gggenomes)
 
-syn <- parse_MCScanX("mcscanx/Al_At", genome = "^[^_]+")
+syn <- parse_MCScanX("mcscanx/Al_At", genome = "^[^_]+", strand = "mcscanx/Al_At.bed")
 found <- find_regions(syn, region = "AT5G10140", flank = 10)
 found
 ```
@@ -38,12 +41,12 @@ found
 ```text
                      region genome n_genes n_partners has_focus orientation max_block_pairs  blocks
 1   At_Chr5:3149048-3221795     At      NA         NA        NA        <NA>              NA    <NA>
-2   Al_Chr6:3974699-4085590     Al      20         20      TRUE        plus            2043     375
-3 At_Chr5:29132318-29215771     At      11         11      TRUE       minus              48 622,626
-4 Al_Chr8:21742285-21825195     Al      10         10     FALSE       minus              51 475,482
+2   Al_Chr6:3974699-4085590     Al      20         20      TRUE        plus            2046     367
+3 At_Chr5:29132318-29215771     At      11         11      TRUE       minus              47 607,611
+4 Al_Chr8:21742285-21825195     Al      10         10     FALSE       minus              50 464,471
 ```
 
-2番は21遺伝子のうち20遺伝子に相手があり、2,043ペアの大きな block に含まれています。3番と4番は対応する遺伝子が約半数で、block も小さくなっています。そこで、*A. lyrata* の対応する領域として2番を選びます。
+2番は21遺伝子のうち20遺伝子に相手があり、2,046ペアの大きな block に含まれています。3番と4番は対応する遺伝子が約半数で、block も小さくなっています。そこで、*A. lyrata* の対応する領域として2番を選びます。
 
 ## 3. 作図
 
