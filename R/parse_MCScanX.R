@@ -19,14 +19,24 @@
 #' `"^[^_]+"` turns `spA_Chr01` into `spA`. Chromosome names that do not match
 #' are kept as they are.
 #'
+#' The input of MCScanX does not contain the direction of transcription. To draw
+#' genes as arrows, give the GFF3 or BED files of the genomes to `strand`. Genes
+#' are matched by ID: in GFF3 by the attributes `ID`, `Name`, `gene_id`,
+#' `transcript_id`, `protein_id`, `locus_tag` and `gene`, with or without a prefix
+#' such as `gene:` or `rna-`; in BED by the fourth column. Genes that are not found,
+#' or that are found on both strands, get `NA` and a warning is given.
+#'
 #' @param prefix Path and prefix given to MCScanX, e.g. `"MCScanX"`.
 #' @param out Path and prefix of the files to write.
 #' @param genome Optional regular expression matching the genome name inside
 #'   each chromosome name, e.g. `"^[^_]+"`. If `NULL` (default), chromosome
 #'   names are used as they are.
+#' @param strand Optional paths of GFF3 files, or BED files with at least six
+#'   columns, from which to read the strand of the genes, e.g.
+#'   `c("At.gff3.gz", "Al.gff3.gz")`.
 #'
-#' @return A list of two tibbles: `genes` (one row per gene; `array` numbers the
-#'   tandem arrays) and `links` (one row per collinear pair and direction; a pair
+#' @return A list of two tibbles: `genes` (one row per gene; `strand` is `+`, `-`, or
+#'   `NA` if unknown, and `array` numbers the tandem arrays) and `links` (one row per collinear pair and direction; a pair
 #'   found in several blocks is kept once, from the largest block).
 #' @export
 #' @examples
@@ -34,17 +44,21 @@
 #' syn <- parse_MCScanX(
 #'   file.path(dir, "example"),
 #'   out = file.path(tempdir(), "example"),
-#'   genome = "^[^_]+"
+#'   genome = "^[^_]+",
+#'   strand = file.path(dir, "example.bed")
 #' )
 #' syn$genes
-parse_MCScanX <- function(prefix, out = prefix, genome = NULL) {
+parse_MCScanX <- function(prefix, out = prefix, genome = NULL, strand = NULL) {
   stopifnot(
     "genome must be NULL or a single regular expression" =
-      is.null(genome) || is_string(genome)
+      is.null(genome) || is_string(genome),
+    "strand must be NULL or paths of GFF3 or BED files" =
+      is.null(strand) || (is.character(strand) && length(strand) > 0 && !anyNA(strand))
   )
   genes <- read_genes(str_c(prefix, ".gff"), genome = genome)
   collinearity <- read_collinearity(str_c(prefix, ".collinearity"), genes)
   tandem <- read_tandem(str_c(prefix, ".tandem"))
+  genes <- add_strand(genes, strand)
 
   tables <- list(
     genes = genes,
@@ -94,6 +108,76 @@ extract_genome <- function(chr, pattern) {
     warning("genome pattern matched no chromosome name: ", pattern, call. = FALSE)
   }
   coalesce(matched, chr)
+}
+
+# MCScanX の入力には転写の向きがないので、元のアノテーションから補う。
+# 向きを推測で埋めると局所逆位に見えてしまうため、分からない遺伝子は NA のまま残して警告する
+add_strand <- function(genes, paths) {
+  if (is.null(paths)) {
+    return(mutate(genes, strand = NA_character_))
+  }
+  found <- lapply(paths, read_strand, ids = genes$gene) |>
+    bind_rows() |>
+    distinct()
+  if (nrow(found) == 0) {
+    stop(
+      "no gene ID of <prefix>.gff is in the strand files; IDs must be the same, e.g. ",
+      genes$gene[1],
+      call. = FALSE
+    )
+  }
+  # trans-splicing の遺伝子や、別の遺伝子と重なる名前は、両方の鎖に現れる
+  known <- filter(found, n() == 1, .by = id)
+  genes <- mutate(genes, strand = known$strand[match(gene, known$id)])
+  unknown <- genes$gene[is.na(genes$strand)]
+  if (length(unknown) > 0) {
+    warning(
+      "strand unknown for ",
+      length(unknown),
+      " of ",
+      nrow(genes),
+      " genes, which are drawn as boxes, e.g. ",
+      unknown[1],
+      call. = FALSE
+    )
+  }
+  genes
+}
+
+# MCScanX の遺伝子 ID は、アノテーションの gene・mRNA・CDS のどの ID から取られたか決まっていないので、どの行のどの属性とも照合する
+GFF3_IDS <- c("ID", "Name", "gene_id", "transcript_id", "protein_id", "locus_tag", "gene")
+GFF3_ID_PREFIX <- "^(gene|transcript|mRNA|rna|CDS|cds|protein)[:-]"
+
+read_strand <- function(path, ids) {
+  if (!file.exists(path)) {
+    stop("strand file not found: ", path, call. = FALSE)
+  }
+  lines <- readr::read_lines(path, progress = FALSE)
+  # GFF3 の末尾に付くことのある塩基配列は、タブがないので除かれる
+  lines <- lines[!startsWith(lines, "#") & grepl("\t", lines, fixed = TRUE)]
+  fields <- str_split_fixed(lines, "\t", 10)
+  is_number <- function(columns) all(grepl("^[0-9]+$", fields[, columns]))
+  is_gff3 <- is_number(4:5) && all(fields[, 7] %in% c("+", "-", ".", "?"))
+  is_bed <- is_number(2:3) && all(fields[, 6] %in% c("+", "-", "."))
+  if (length(lines) == 0 || !(is_gff3 || is_bed)) {
+    stop("not a GFF3 file or a BED file with six columns: ", path, call. = FALSE)
+  }
+
+  if (is_gff3) {
+    found <- lapply(GFF3_IDS, \(key) {
+      tibble(
+        id = str_match(fields[, 9], str_c("(?:^|;)\\s*", key, "=([^;]+)"))[, 2],
+        strand = fields[, 7]
+      )
+    }) |>
+      bind_rows()
+    found <- bind_rows(found, mutate(found, id = str_remove(id, GFF3_ID_PREFIX)))
+  } else {
+    found <- tibble(id = fields[, 4], strand = fields[, 6])
+  }
+  found |>
+    filter(id %in% ids, strand %in% c("+", "-")) |>
+    distinct()
 }
 
 read_collinearity <- function(path, genes) {

@@ -54,6 +54,8 @@ physical scale, so gene lengths and distances can be compared between them.
 }
 \details{
 \itemize{
+\item Genes are arrows that point in the direction of transcription if their strand
+was given to \code{\link[=parse_MCScanX]{parse_MCScanX()}}. Genes of unknown strand are boxes.
 \item Filled genes have a collinear partner in another track that is drawn.
 \item White genes, marked with \code{*}, have none there; they may still have homologs
 elsewhere.
@@ -77,7 +79,8 @@ dir <- system.file("extdata", package = "MCScanX.gggenomes")
 syn <- parse_MCScanX(
   file.path(dir, "example"),
   out = file.path(tempdir(), "example"),
-  genome = "^[^_]+"
+  genome = "^[^_]+",
+  strand = file.path(dir, "example.bed")
 )
 found <- find_regions(syn, "spA_g012", flank = 4)
 found

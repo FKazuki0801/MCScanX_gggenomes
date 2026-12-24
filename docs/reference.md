@@ -9,7 +9,7 @@ The three functions are used in this order: `parse_MCScanX()`, `find_regions()`,
 Reads the MCScanX files, writes three tables, and returns the data for `find_regions()`.
 
 ```r
-parse_MCScanX(prefix, out = prefix, genome = NULL)
+parse_MCScanX(prefix, out = prefix, genome = NULL, strand = NULL)
 ```
 
 | Argument | Meaning |
@@ -17,8 +17,9 @@ parse_MCScanX(prefix, out = prefix, genome = NULL)
 | `prefix` | Path and prefix of the MCScanX files, for example `"MCScanX"` |
 | `out` | Path and prefix of the tables to write. By default they go next to the input. Files of the same name are replaced |
 | `genome` | Optional regular expression matching the genome name inside each chromosome name, for example `"^[^_]+"`. If `NULL` (default), each chromosome keeps its own name. Non-matching chromosomes keep their own name |
+| `strand` | Optional paths of GFF3 files, or BED files with at least six columns, from which to read the strand of the genes, for example `c("At.gff3.gz", "Al.gff3.gz")`. The [README](../README.md#strand) explains how gene IDs are matched |
 
-It stops if a file is incomplete or if `.collinearity` contains a gene that is not in `.gff`.
+It stops if a file is incomplete or if `.collinearity` contains a gene that is not in `.gff`. It also stops if no gene is found in the files given to `strand`.
 
 ### Return value
 
@@ -33,6 +34,7 @@ A list of two tables.
 | `order` | Rank of the gene along the chromosome |
 | `gene` | Gene ID |
 | `start`, `end` | Position in bp |
+| `strand` | `+` or `-`; `NA` if unknown |
 | `array` | Number of the tandem array the gene belongs to; `NA` if it has no tandem duplicate next to it |
 
 `links` has two rows per collinear pair, one in each direction, so that the partners of any gene can be looked up in `gene1`.
@@ -125,6 +127,8 @@ plot_synteny(
 | `font` | Font of all text |
 
 The region with the focal gene is drawn left to right, or the top one if no gene is highlighted. Regions that run opposite to it are drawn right to left.
+
+Genes with a known strand are drawn as arrows that point in the direction of transcription, and the others as boxes.
 
 ### Return value
 

@@ -97,6 +97,7 @@ toy_syn <- function(n, pairs) {
       gene = paste0(chr, "_", order),
       start = order * 1000L,
       end = start + 500L,
+      strand = NA_character_,
       array = NA_integer_
     )
   links <- tibble::tibble(
@@ -311,4 +312,15 @@ test_that("every gene has a black outline", {
   drawn <- ggplot2::layer_data(p, which(is_gene))
   expect_equal(nrow(drawn), nrow(read_tracks(found, show)$genes))
   expect_equal(unique(drawn$colour), "black")
+})
+
+test_that("ribbons to a reversed track are not twisted", {
+  tracks <- read_tracks(found, show)
+  flip <- dplyr::distinct(tracks$genes, track, flip)$flip
+  expect_equal(tracks$pairs$flip, flip[tracks$pairs$track])
+  expect_equal(tracks$pairs$flip2, flip[tracks$pairs$track2])
+  # ねじれていなければ、上の端と下の端は同じ向きに並ぶ
+  links <- gggenomes::pull_links(plot_synteny(found, show, font = "sans"))
+  expect_true(any(links$seq_id2 == "3"))
+  expect_equal(links$x < links$xend, links$xmin < links$xmax)
 })

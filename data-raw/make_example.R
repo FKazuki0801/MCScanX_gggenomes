@@ -38,3 +38,18 @@ write_lines(
   "inst/extdata/example.collinearity"
 )
 write_lines("spA_g011,spA_g012", "inst/extdata/example.tandem")
+
+# 転写の向き。spB は spA と同じ、spC は全体が逆向き。spB の 9 番だけは、局所的な逆位の例として逆にする
+set.seed(4)
+strand_spA <- sample(c("+", "-"), n, replace = TRUE)
+opposite <- function(strand) if_else(strand == "+", "-", "+")
+strand_spB <- replace(strand_spA, 9, opposite(strand_spA[9]))
+strand_spC <- rev(opposite(strand_spA))
+genes |>
+  mutate(
+    start = start - 1L, # BED は 0 始まり
+    score = 0L,
+    strand = c(strand_spA, strand_spB, strand_spC)
+  ) |>
+  select(chr, start, end, gene, score, strand) |>
+  write_tsv("inst/extdata/example.bed", col_names = FALSE)

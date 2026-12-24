@@ -1,3 +1,9 @@
+# MCScanX.gggenomes 0.5.0
+
+- `parse_MCScanX()` has a new argument, `strand`, which takes GFF3 or BED files. Genes whose strand is found there are drawn by `plot_synteny()` as arrows that point in the direction of transcription. The others are drawn as boxes, as before.
+- The table of genes has a new column, `strand`. Run `parse_MCScanX()` again if you saved its result with an earlier version.
+- Ribbons between a region drawn left to right and one drawn right to left are no longer twisted.
+
 # MCScanX.gggenomes 0.4.0
 
 - `plot_synteny()` highlights the focal gene and its partners together with their tandem duplicates. The legend says "Focal tandem array" when several copies of the focal gene are shown.

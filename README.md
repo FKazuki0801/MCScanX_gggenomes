@@ -45,13 +45,23 @@ By default, `parse_MCScanX()` keeps each chromosome name as `genome`. To group c
 
 If two species both have a `Chr1`, add a prefix for each species, such as `At_Chr1`, before you run MCScanX.
 
+### Strand
+
+The MCScanX input does not contain the strand of the genes. To draw genes as arrows, give `strand` the GFF3 files of the genomes, or BED files with at least six columns. The files may be compressed with gzip.
+
+```r
+syn <- parse_MCScanX("MCScanX", strand = c("At.gff3.gz", "Al.gff3.gz"))
+```
+
+The gene IDs must be the same as in `MCScanX.gff`. In GFF3 files, they are looked up in `ID`, `Name`, `gene_id`, `transcript_id`, `protein_id`, `locus_tag` and `gene`, and a prefix such as `gene:` is ignored. If the strand of a gene is not found, or the gene is on both strands, you get a warning and the gene is drawn as a box.
+
 ## Output tables
 
 `parse_MCScanX()` returns the data for `find_regions()` and also writes three tables. They go next to the input unless you set `out`, and they replace files of the same name.
 
 | File | One row per |
 |---|---|
-| `MCScanX_genes.tsv.gz` | Gene, with its rank along the chromosome (`order`) |
+| `MCScanX_genes.tsv.gz` | Gene, with its rank along the chromosome (`order`) and its strand, if you gave `strand` |
 | `MCScanX_blocks.tsv.gz` | Collinear block, with score, E-value, orientation and the range on both sides |
 | `MCScanX_links.tsv.gz` | Collinear gene pair, with the coordinates of both genes |
 
@@ -63,7 +73,12 @@ The package includes a small synthetic data set.
 library(MCScanX.gggenomes)
 
 dir <- system.file("extdata", package = "MCScanX.gggenomes")
-syn <- parse_MCScanX(file.path(dir, "example"), out = "example", genome = "^[^_]+")
+syn <- parse_MCScanX(
+  file.path(dir, "example"),
+  out = "example",
+  genome = "^[^_]+",
+  strand = file.path(dir, "example.bed")
+)
 
 # 1. List the collinear regions
 found <- find_regions(syn, region = "spA_g012", flank = 8)
@@ -150,10 +165,10 @@ Use `ggplot2::theme()` rather than replacing the whole theme with `theme_minimal
 
 ## Reading the figure
 
-- Each box is a gene, drawn to scale. The direction of transcription is not shown, because the MCScanX input does not contain it.
+- Genes are drawn to scale. An arrow points in the direction of transcription, and a box is a gene of unknown strand. All genes are boxes if you did not give [`strand`](#strand) to `parse_MCScanX()`.
 - Filled genes have a collinear partner in another track. White genes, marked with `*`, have none in the tracks shown, but may have homologs elsewhere.
 - Collinear genes are not always orthologs. Paralogs from old whole-genome duplications are collinear too, so compare the number of matched genes (`n_genes`) between the regions listed by `find_regions()`.
-- "(rev.)" marks a region drawn right to left because it runs opposite to the region with the focal gene, or to the top region if no gene is highlighted. This alone does not show an inversion.
+- "(rev.)" marks a region drawn right to left because it runs opposite to the region with the focal gene, or to the top region if no gene is highlighted. This alone does not show an inversion. The arrows in it are turned, too, so they can be compared with those of the other tracks.
 - A black line joins the names of tandem duplicates, and one ribbon covers the whole array. When a gene matches several tandem duplicates, MCScanX keeps only one representative pair, so the focal gene and its partners are highlighted together with all copies in their arrays.
 
 ## Citation

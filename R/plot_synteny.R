@@ -3,6 +3,8 @@
 #' Draws regions listed by [find_regions()], one track each. All tracks share one
 #' physical scale, so gene lengths and distances can be compared between them.
 #'
+#' * Genes are arrows that point in the direction of transcription if their strand
+#'   was given to [parse_MCScanX()]. Genes of unknown strand are boxes.
 #' * Filled genes have a collinear partner in another track that is drawn.
 #' * White genes, marked with `*`, have none there; they may still have homologs
 #'   elsewhere.
@@ -47,7 +49,8 @@
 #' syn <- parse_MCScanX(
 #'   file.path(dir, "example"),
 #'   out = file.path(tempdir(), "example"),
-#'   genome = "^[^_]+"
+#'   genome = "^[^_]+",
+#'   strand = file.path(dir, "example.bed")
 #' )
 #' found <- find_regions(syn, "spA_g012", flank = 4)
 #' found
@@ -150,14 +153,7 @@ plot_synteny <- function(
   suppressMessages(
     p +
       gggenomes::geom_seq(colour = "black", linewidth = 0.55) +
-      gggenomes::geom_gene(
-        aes(fill = class),
-        colour = "black", # 隣り合う遺伝子の境目を見分けられるよう、すべての遺伝子に枠を付ける
-        size = 4.5,
-        shape = 0, # 転写の向きは示さないので、矢印ではなく箱で描く
-        stroke = 0.4,
-        key_glyph = "polygon" # "rect" は枠線を描かず、白抜きの凡例が見えなくなる
-      ) +
+      gene_layers(genes) +
       gggenomes::geom_bin_label(
         aes(
           x = min(c(x, xend)) - 0.02 * diff(range(c(x, xend))),
@@ -276,6 +272,27 @@ plot_synteny <- function(
   )
 }
 
+# 転写の向きが分かる遺伝子は矢印、分からない遺伝子は向きがあるように見えない箱で描く
+gene_layers <- function(genes) {
+  layer <- function(data, shape) {
+    gggenomes::geom_gene(
+      aes(fill = class),
+      data = data,
+      colour = "black", # 隣り合う遺伝子の境目を見分けられるよう、すべての遺伝子に枠を付ける
+      size = GENE_SIZE,
+      shape = shape,
+      stroke = 0.4,
+      key_glyph = "polygon" # "rect" は枠線を描かず、白抜きの凡例が見えなくなる
+    )
+  }
+  list(
+    if (!all(genes$has_strand)) layer(gggenomes::genes(!has_strand), 0),
+    if (any(genes$has_strand)) layer(gggenomes::genes(has_strand), c(GENE_SIZE, ARROW_SIZE))
+  )
+}
+
+GENE_SIZE <- 4.5
+ARROW_SIZE <- 3 # 矢じりの長さ。gggenomes は半分にして描くので、図では 1.5 mm
 TEXT_PT <- 10.5
 LABEL_PT <- 9.5
 LABEL_GAP <- 3.7 # mm between neighbouring gene names
@@ -318,10 +335,11 @@ read_tracks <- function(
   pairs <- pairs_between_tracks(shown, syn$links)
   # 左から右へ描く基準は、注目遺伝子のある領域。なければ一番上の領域
   reference <- coalesce(shown$track[shown$gene %in% focus][1], 1L)
-  flip <- flipped_tracks(pairs, length(show), reference)
+  # 列名と同じ flip にすると、下の flip2 が直前に作った列 flip から取られ、反転したトラックへのリボンがねじれる
+  turned <- flipped_tracks(pairs, length(show), reference)
   list(
-    genes = mutate(shown, flip = flip[track]),
-    pairs = mutate(pairs, flip = flip[track], flip2 = flip[track2])
+    genes = mutate(shown, flip = turned[track]),
+    pairs = mutate(pairs, flip = turned[track], flip2 = turned[track2])
   )
 }
 
@@ -537,7 +555,8 @@ gene_table <- function(shown, pairs, focal, shorten, focal_colour) {
       short_id,
       start,
       end,
-      strand = "+", # gggenomes が必要とする列。箱で描くので図には出ない
+      has_strand = !is.na(strand),
+      strand = coalesce(strand, "+"), # gggenomes が必要とする列。向きの分からない遺伝子は箱で描くので、図には出ない
       priority,
       array,
       label_colour = if_else(priority == 1L, focal_colour, "black"),

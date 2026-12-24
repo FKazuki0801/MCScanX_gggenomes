@@ -4,7 +4,7 @@
 \alias{parse_MCScanX}
 \title{Parse MCScanX results}
 \usage{
-parse_MCScanX(prefix, out = prefix, genome = NULL)
+parse_MCScanX(prefix, out = prefix, genome = NULL, strand = NULL)
 }
 \arguments{
 \item{prefix}{Path and prefix given to MCScanX, e.g. \code{"MCScanX"}.}
@@ -14,10 +14,14 @@ parse_MCScanX(prefix, out = prefix, genome = NULL)
 \item{genome}{Optional regular expression matching the genome name inside
 each chromosome name, e.g. \code{"^[^_]+"}. If \code{NULL} (default), chromosome
 names are used as they are.}
+
+\item{strand}{Optional paths of GFF3 files, or BED files with at least six
+columns, from which to read the strand of the genes, e.g.
+\code{c("At.gff3.gz", "Al.gff3.gz")}.}
 }
 \value{
-A list of two tibbles: \code{genes} (one row per gene; \code{array} numbers the
-tandem arrays) and \code{links} (one row per collinear pair and direction; a pair
+A list of two tibbles: \code{genes} (one row per gene; \code{strand} is \code{+}, \code{-}, or
+\code{NA} if unknown, and \code{array} numbers the tandem arrays) and \code{links} (one row per collinear pair and direction; a pair
 found in several blocks is kept once, from the largest block).
 }
 \description{
@@ -42,13 +46,21 @@ By default, each chromosome keeps its own name as \code{genome}. Give a regular
 expression to \code{genome} to extract the genome name from chromosome names, e.g.
 \code{"^[^_]+"} turns \code{spA_Chr01} into \code{spA}. Chromosome names that do not match
 are kept as they are.
+
+The input of MCScanX does not contain the direction of transcription. To draw
+genes as arrows, give the GFF3 or BED files of the genomes to \code{strand}. Genes
+are matched by ID: in GFF3 by the attributes \code{ID}, \code{Name}, \code{gene_id},
+\code{transcript_id}, \code{protein_id}, \code{locus_tag} and \code{gene}, with or without a prefix
+such as \verb{gene:} or \verb{rna-}; in BED by the fourth column. Genes that are not found,
+or that are found on both strands, get \code{NA} and a warning is given.
 }
 \examples{
 dir <- system.file("extdata", package = "MCScanX.gggenomes")
 syn <- parse_MCScanX(
   file.path(dir, "example"),
   out = file.path(tempdir(), "example"),
-  genome = "^[^_]+"
+  genome = "^[^_]+",
+  strand = file.path(dir, "example.bed")
 )
 syn$genes
 }

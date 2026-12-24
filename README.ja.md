@@ -45,13 +45,23 @@ pak::pak("FKazuki0801/MCScanX_gggenomes")
 
 2つの種がどちらも `Chr1` という染色体名を使っている場合は、MCScanX を実行する前に `At_Chr1` のように種ごとの接頭辞を付けてください。
 
+### 転写の向き
+
+MCScanX の入力には遺伝子の転写の向き（strand）が含まれていません。遺伝子を矢印で描画するには、各ゲノムの GFF3 ファイルか、6列以上の BED ファイルを `strand` に指定してください。gzip で圧縮したファイルも使えます。
+
+```r
+syn <- parse_MCScanX("MCScanX", strand = c("At.gff3.gz", "Al.gff3.gz"))
+```
+
+遺伝子 ID は `MCScanX.gff` のものと一致している必要があります。GFF3 ファイルでは `ID`、`Name`、`gene_id`、`transcript_id`、`protein_id`、`locus_tag`、`gene` から遺伝子 ID を探し、`gene:` のような接頭辞は無視します。向きが見つからない遺伝子や、両方の鎖にある遺伝子があると警告が出て、その遺伝子は箱で描画されます。
+
 ## 出力される表
 
 `parse_MCScanX()` は、`find_regions()` に渡すデータを返し、3つの表も書き出します。`out` を指定しない限り、表は入力ファイルと同じ場所に書き出され、同名のファイルを上書きします。
 
 | ファイル | 1行の内容 |
 |---|---|
-| `MCScanX_genes.tsv.gz` | 遺伝子1つ。染色体上の順位（`order`）が付きます |
+| `MCScanX_genes.tsv.gz` | 遺伝子1つ。染色体上の順位（`order`）と、`strand` を指定した場合は転写の向きが付きます |
 | `MCScanX_blocks.tsv.gz` | collinear block 1つ。スコア、E-value、向き、両側の範囲が付きます |
 | `MCScanX_links.tsv.gz` | collinear な遺伝子ペア1つ。両方の遺伝子の座標が付きます |
 
@@ -63,7 +73,12 @@ pak::pak("FKazuki0801/MCScanX_gggenomes")
 library(MCScanX.gggenomes)
 
 dir <- system.file("extdata", package = "MCScanX.gggenomes")
-syn <- parse_MCScanX(file.path(dir, "example"), out = "example", genome = "^[^_]+")
+syn <- parse_MCScanX(
+  file.path(dir, "example"),
+  out = "example",
+  genome = "^[^_]+",
+  strand = file.path(dir, "example.bed")
+)
 
 # 1. collinear な領域を一覧にする
 found <- find_regions(syn, region = "spA_g012", flank = 8)
@@ -150,10 +165,10 @@ p +
 
 ## 図の読み方
 
-- 箱の一つひとつが遺伝子で、長さは実際の縮尺に合わせてあります。MCScanX の入力に情報がないため、転写の向きは示していません。
+- 遺伝子の長さは実際の縮尺に合わせてあります。矢印は転写の向きを示し、箱は向きが分からない遺伝子です。`parse_MCScanX()` に [`strand`](#転写の向き) を指定しなかった場合は、すべての遺伝子が箱になります。
 - 塗りつぶされた遺伝子には、別のトラックに collinear な相手があります。`*` の付いた白い遺伝子には、表示中のトラックに相手がありませんが、他の場所にホモログが存在する場合があります。
 - collinear な遺伝子が必ずしもオーソログであるとは限りません。古い全ゲノム重複によるパラログも collinear になるため、`find_regions()` の一覧にある領域どうしで、対応する遺伝子の数（`n_genes`）を比べてください。
-- "(rev.)" は注目遺伝子のある領域（強調する遺伝子がないときは一番上の領域）とは逆向きに並び、右から左へ描画された領域を示します。これだけでは逆位であることを示しません。
+- "(rev.)" は注目遺伝子のある領域（強調する遺伝子がないときは一番上の領域）とは逆向きに並び、右から左へ描画された領域を示します。これだけでは逆位であることを示しません。この領域では矢印の向きも反転しているので、他のトラックの矢印とそのまま比べられます。
 - 黒い線はタンデム重複の遺伝子名をつなぎ、1本のリボンがその並び全体を覆います。ある遺伝子が複数のタンデム重複と対応するとき、MCScanX は代表のペアを1つしか残しません。そのため、注目遺伝子とその相手はそれぞれの並びにあるすべてのコピーと一緒に強調します。
 
 ## 引用
