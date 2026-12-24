@@ -7,6 +7,8 @@
 
 MCScanX.gggenomes は、[MCScanX](https://github.com/wyp1125/MCScanX) の結果からマイクロシンテニーを描画する R パッケージです。領域や遺伝子を指定すると、collinear な領域を一覧にします。その中から選んだ領域を、[gggenomes](https://github.com/thackl/gggenomes) を用いて遺伝子単位で描画します。MCScanX の公式パッケージではありません。
 
+既定の配色には、色覚特性のある読者にも見分けやすいように設計された [Paul Tol の配色](https://sronpersonalpages.nl/~pault/)を使っています。色を変えたり、図に要素を足したりするときも、この配色から選ぶことをお勧めします。
+
 ![Arabidopsis thaliana と A. lyrata の FLC の周りのマイクロシンテニー](docs/images/FLC_synteny.svg)
 
 *Arabidopsis thaliana* の *FLC*（AT5G10140）の周りの領域と、それに collinear な *A. lyrata* の領域です。この図の作り方は[実行例](docs/example-pipeline.ja.md)で説明しています。
