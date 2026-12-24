@@ -128,15 +128,28 @@ ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203,
 # ゲノム座標（bp）で追加要素（例: 転移因子）やシグナル波形を重ねる
 te <- tibble::tibble(
   seq_id = c("1", "2"),
-  start  = c(3162300L, 4011200L),
-  end    = c(3165800L, 4016100L),
+  start  = c(3167000L, 4057000L),
+  end    = c(3170500L, 4060500L),
   name   = c("TE", "TE")
+)
+
+# 模擬シグナル。500 bp ごとの値で、FLC の位置が最大になる
+peak <- function(seq_id, from, to, centre) {
+  start <- seq(from, to - 500, by = 500)
+  tibble::tibble(seq_id, start, end = start + 499, score = exp(-((start - centre) / 8000)^2))
+}
+sig <- dplyr::bind_rows(
+  peak("1", 3149048, 3221795, centre = 3181776),
+  peak("2", 3974699, 4085590, centre = 4042984)
 )
 
 p2 <- p |>
   gggenomes::add_feats(te = te, signal = sig) +
   gggenomes::geom_feat(data = gggenomes::feats(te), colour = "#0077BB", linewidth = 3.5) +
-  gggenomes::geom_feat_note(ggplot2::aes(label = name), data = gggenomes::feats(te), nudge_y = -0.10) +
+  gggenomes::geom_feat_note(
+    ggplot2::aes(label = name), data = gggenomes::feats(te),
+    nudge_y = -0.10, family = "Helvetica Neue"
+  ) +
   gggenomes::geom_wiggle(
     ggplot2::aes(z = score),
     data = gggenomes::feats(signal),
