@@ -69,6 +69,13 @@ test_that("GFF3 files with characters that are not UTF-8 are read", {
   expect_equal(parse_strand(latin1)$genes$strand, g$strand)
 })
 
+test_that("sequences at the end of a GFF3 file may have tabs in their header lines", {
+  g <- syn$genes
+  path <- local_gff3(g, paste0("ID=", g$gene))
+  cat(">spB_Chr1\tChr1\tspecies b\nACGT\n", file = path, append = TRUE)
+  expect_equal(parse_strand(path)$genes$strand, g$strand)
+})
+
 test_that("several files are combined, and genes of unknown strand are reported", {
   g <- syn$genes
   files <- vapply(split(g, g$genome), \(x) local_gff3(x, paste0("ID=", x$gene), env = parent.frame(2)), "")

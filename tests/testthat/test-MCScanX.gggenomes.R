@@ -390,3 +390,29 @@ test_that("adjacent_only leaves out ribbons across a track, but not the fill of 
   expect_equal(gggenomes::pull_genes(near)$class, gggenomes::pull_genes(all)$class)
   expect_error(plot_synteny(one, adjacent_only = NA), "adjacent_only must be")
 })
+
+test_that("a tandem array linked by different copies above and below replaces the direct ribbon", {
+  # spA の 4 番は spB の 4 番と、spC の 4 番は spB の 5 番とペアになる
+  toy <- toy_syn(c(spA1 = 20, spB1 = 20, spC1 = 20), rbind(
+    toy_block(1L, "spA1", c(1:4, 6), "spB1", c(1:4, 6)),
+    toy_block(2L, "spB1", c(1:3, 5:6), "spC1", c(1:4, 6)),
+    toy_block(3L, "spA1", c(1:4, 6), "spC1", c(1:4, 6))
+  ))
+  ribbons <- function(toy) {
+    one <- find_regions(toy, "spA1:1000-6600")
+    show <- match(c("spA", "spB", "spC"), one$regions$genome)
+    links <- gggenomes::pull_links(plot_synteny(one, show, font = "sans"))
+    c(table(paste(links$seq_id, links$seq_id2)))
+  }
+  # spB の 4 番と 5 番が別々の遺伝子なら、spA の 4 番と spC の 4 番は直接結ぶ
+  expect_equal(ribbons(toy), c("1 2" = 5, "1 3" = 1, "2 3" = 5))
+  toy$genes$array[toy$genes$gene %in% c("spB1_4", "spB1_5")] <- 1L
+  expect_equal(ribbons(toy), c("1 2" = 5, "2 3" = 5))
+})
+
+test_that("genome names are removed from chromosome names literally", {
+  expect_equal(
+    without_genome(c("a.b_Chr1", "axb_Chr1", "sp(A_Chr1", "Chr1"), c("a.b", "a.b", "sp(A", "Chr1")),
+    c("Chr1", "axb_Chr1", "Chr1", "Chr1")
+  )
+})

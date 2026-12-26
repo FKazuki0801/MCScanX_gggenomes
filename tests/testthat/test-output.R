@@ -33,6 +33,7 @@ test_that("gene_pairs() follows show", {
   # 1 番は書かなくても入る
   expect_equal(gene_pairs(found, show = 3), gene_pairs(found, show = c(1, 3)))
   expect_error(gene_pairs(found, show = 9), "region numbers")
+  expect_error(gene_pairs(found, show = "2"), "region numbers")
   expect_error(gene_pairs(syn), "find_regions")
 })
 
@@ -67,4 +68,11 @@ test_that("save_synteny() writes PDF, and rejects other plots and sizes", {
   for (height in list(0, Inf, "143", c(1, 2))) {
     expect_error(save_synteny(p, path, height = height), "height must be")
   }
+})
+
+test_that("save_synteny() does not leave an old PDF in place without an error if Cairo is missing", {
+  p <- plot_synteny(found, show = 2, font = "sans")
+  local_mocked_bindings(has_cairo = \() FALSE)
+  expect_error(save_synteny(p, withr::local_tempfile(fileext = ".PDF")), "cannot load Cairo")
+  expect_no_error(save_synteny(p, withr::local_tempfile(fileext = ".png")))
 })

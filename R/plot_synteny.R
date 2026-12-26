@@ -339,7 +339,8 @@ read_tracks <- function(
     "the first argument must be a result of find_regions()" =
       inherits(found, "found_regions"),
     "show must be different region numbers from the list in found" =
-      length(show) > 0 &&
+      is.numeric(show) &&
+        length(show) > 0 &&
         all(show %in% seq_len(nrow(found$regions))) &&
         !anyDuplicated(show),
     "focus must be a single gene ID" = is.null(focus) || is_string(focus)
@@ -478,9 +479,11 @@ add_copies <- function(nodes, shown) {
   distinct(bind_rows(nodes, select(copies, "track", "gene")))
 }
 
-# 間のトラックの遺伝子を経由してつながる組（何段経由でも）。直接のリボンを省くのに使う
+# 間のトラックの遺伝子を経由してつながる組（何段経由でも）。直接のリボンを省くのに使う。
+# 上のトラックと下のトラックで、同じ並びの別のコピーが代表に選ばれることがある。
+# リボンは並び全体を覆うので、遺伝子ではなく並びを単位にたどる
 indirect_pairs <- function(pairs) {
-  edges <- select(pairs, "track", "gene1", "track2", "gene2")
+  edges <- distinct(pairs, track, gene1 = unit1, track2, gene2 = unit2)
   reach <- edges
   via <- edges[0, ]
   while (nrow(reach) > 0) {
@@ -494,7 +497,7 @@ indirect_pairs <- function(pairs) {
       distinct(track, gene1, track2, gene2)
     via <- distinct(bind_rows(via, reach))
   }
-  via
+  rename(via, unit1 = "gene1", unit2 = "gene2")
 }
 
 ribbon_table <- function(shown, pairs, focal, ribbon_colour, focal_colour) {
@@ -508,10 +511,19 @@ ribbon_table <- function(shown, pairs, focal, ribbon_colour, focal_colour) {
     ) |>
     select("track", "gene", "array_start", "array_end")
 
+  # タンデム重複は並びを、それ以外は遺伝子を単位とする。ID に使えない空白を入れ、遺伝子 ID と重ならないようにする
+  array <- shown$array[match(c(pairs$gene1, pairs$gene2), shown$gene)]
+  unit <- coalesce(str_c("array ", array), c(pairs$gene1, pairs$gene2))
+  pairs <- mutate(
+    pairs,
+    unit1 = unit[seq_len(n())],
+    unit2 = unit[n() + seq_len(n())]
+  )
+
   pairs |>
     anti_join(
       indirect_pairs(pairs),
-      by = c("track", "gene1", "track2", "gene2")
+      by = c("track", "unit1", "track2", "unit2")
     ) |>
     left_join(array_spans, by = c("track", gene1 = "gene")) |>
     left_join(
@@ -593,6 +605,12 @@ gene_table <- function(shown, pairs, focal, shorten, focal_colour) {
 # 名前に含まれる ' を、plotmath の文字列の終わりと解釈させない
 plotmath_string <- function(x) encodeString(unname(x), quote = "'")
 
+# ゲノム名には . や ( も使われるので、正規表現にせず文字のまま比べる
+without_genome <- function(chr, genome) {
+  prefix <- str_c(genome, "_")
+  if_else(startsWith(chr, prefix), substring(chr, nchar(prefix) + 1), chr)
+}
+
 seq_table <- function(shown, labels) {
   shown |>
     summarise(
@@ -620,7 +638,7 @@ seq_table <- function(shown, labels) {
       chr_prefix = if_else(
         genome == chr & !genome %in% names(labels),
         "",
-        str_c(str_remove(chr, str_c("^", fixed(genome), "_")), ": ")
+        str_c(without_genome(chr, genome), ": ")
       ),
       span_bp = end - start,
       digits = if_else(span_bp < 5e4, 3L, 2L),

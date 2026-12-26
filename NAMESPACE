@@ -10,7 +10,6 @@ import(dplyr)
 import(ggplot2)
 importFrom(polars,pl)
 importFrom(stringr,
-  fixed,
   str_c,
   str_extract,
   str_flatten,

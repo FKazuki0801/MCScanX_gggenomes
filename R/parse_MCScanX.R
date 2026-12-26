@@ -180,9 +180,9 @@ read_strand <- function(path, ids) {
   }
   lines <- scan_tsv(path, str_c("X", 1:9))$
     with_columns(pl$all()$fill_null("")$str$strip_chars_end("\r"))$
-    # GFF3 の末尾に付くことのある塩基配列は、1 列目にしか値がない
+    # GFF3 の末尾に付くことのある塩基配列は、1 列目にしか値がない。その見出し（>）の説明にはタブもありうる
     filter(
-      pl$col("X1")$str$starts_with("#")$not(),
+      pl$col("X1")$str$contains("^[#>]")$not(),
       pl$any_horizontal(pl$col(str_c("X", 2:9)) != "")
     )$
     collect()

@@ -1,3 +1,11 @@
+# MCScanX.gggenomes 0.9.1
+
+- `save_synteny()` stops with an error if R cannot load Cairo, which PDF files need. Before, it only gave a warning, wrote nothing, and left an older file of the same name in place.
+- `plot_synteny()` leaves out the direct ribbon between two tracks also when the tandem array between them is linked to each by a different copy.
+- `plot_synteny()` removes genome names from chromosome names as they are written. Names with characters such as `(` or `.` could cause an error or remove the wrong text.
+- `parse_MCScanX()` reads GFF3 files that end with sequences whose header lines contain a tab.
+- `show` must be numeric. Numbers in quotes gave an unclear error.
+
 # MCScanX.gggenomes 0.9.0
 
 - `gene_pairs()` is new. It lists the collinear gene pairs between the regions you choose, with positions, strands and MCScanX blocks, for example for a supplementary table.

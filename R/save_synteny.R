@@ -31,17 +31,31 @@ save_synteny <- function(plot, file, height = NULL) {
   if (is.null(height)) {
     height <- figure_height(nrow(gggenomes::pull_seqs(plot)))
   }
+  is_pdf <- grepl("\\.pdf$", file, ignore.case = TRUE)
+  if (is_pdf && !has_cairo()) {
+    stop(
+      "cannot write PDF, because R cannot load Cairo; ",
+      "on macOS, install XQuartz (https://www.xquartz.org), or save as PNG",
+      call. = FALSE
+    )
+  }
   ggsave(
     file,
     plot,
     # 既定の pdf() はシステムフォントを埋め込まない
-    device = if (grepl("\\.pdf$", file, ignore.case = TRUE)) grDevices::cairo_pdf,
+    device = if (is_pdf) grDevices::cairo_pdf,
     width = FIGURE_MM,
     height = height,
     units = "mm",
     dpi = 300
   )
   invisible(file)
+}
+
+# cairo_pdf() は Cairo を読み込めなくても警告だけで終わり、古いファイルがあればそのまま残る。
+# capabilities("cairo") は、読み込めないときも TRUE を返すので使えない
+has_cairo <- function() {
+  nzchar(suppressWarnings(grDevices::grSoftVersion()[["cairo"]]))
 }
 
 FIGURE_MM <- 330 # 遺伝子名の間隔（LABEL_GAP と PANEL_MM）は、この幅に合わせてある

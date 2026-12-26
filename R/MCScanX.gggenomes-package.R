@@ -2,7 +2,7 @@
 #' @import dplyr
 #' @import ggplot2
 #' @importFrom polars pl
-#' @importFrom stringr fixed str_c str_extract str_flatten str_flatten_comma str_match str_remove str_remove_all str_split_fixed
+#' @importFrom stringr str_c str_extract str_flatten str_flatten_comma str_match str_remove str_remove_all str_split_fixed
 #' @importFrom tibble tibble
 "_PACKAGE"
 
@@ -18,5 +18,6 @@ utils::globalVariables(c(
   "order1", "order2",
   "orientation", "overlap", "pair_hi", "pair_lo", "priority", "ribbon_edge",
   "ribbon_fill", "right_mb", "seq_id", "short_id", "shorter", "side", "span_bp",
-  "start", "start1", "start2", "strand", "to", "track", "track2", "x", "xend", "y"
+  "start", "start1", "start2", "strand", "to", "track", "track2", "unit1", "unit2",
+  "x", "xend", "y"
 ))
