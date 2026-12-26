@@ -39,6 +39,13 @@ parse_MCScanX(prefix, out = prefix, genome = NULL, strand = NULL)
 
 `links` は、collinear なペアごとに2行（各方向に1行）の表です。どの遺伝子の相手も `gene1` の列から検索できます。数百万行になることがあるため、polars のデータフレームのまま返します。R の表にするには `tibble::as_tibble(syn$links)` を使います。
 
+polars のデータフレームは `saveRDS()` では保存できません。`parse_MCScanX()` の結果や、それを含む `find_regions()` の結果を保存するときは、先に `links` を変換します。`find_regions()` にはどちらの形でも渡せます。
+
+```r
+syn$links <- tibble::as_tibble(syn$links)
+saveRDS(syn, "syn.rds")
+```
+
 | 列 | 意味 |
 |---|---|
 | `block` | MCScanX の block の番号。複数の block に現れるペアは、最大の block のものを1回だけ残します |

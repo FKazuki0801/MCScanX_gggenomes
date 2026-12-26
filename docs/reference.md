@@ -39,6 +39,13 @@ A list of two tables.
 
 `links` has two rows per collinear pair, one in each direction, so that the partners of any gene can be looked up in `gene1`. It is a polars data frame, because it can have millions of rows; `tibble::as_tibble(syn$links)` converts it.
 
+A polars data frame cannot be saved with `saveRDS()`. To save the result, or the result of `find_regions()`, which contains it, convert `links` first. `find_regions()` accepts both forms.
+
+```r
+syn$links <- tibble::as_tibble(syn$links)
+saveRDS(syn, "syn.rds")
+```
+
 | Column | Meaning |
 |---|---|
 | `block` | Number of the MCScanX block. A pair found in several blocks is kept once, from the largest block |

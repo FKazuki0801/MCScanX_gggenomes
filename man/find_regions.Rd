@@ -21,7 +21,8 @@ further apart as one track, with the genes between them. A block is never split.
 }
 \value{
 An object for \code{\link[=plot_synteny]{plot_synteny()}}. It also holds \code{syn}, from which the genes
-and ribbons are drawn, but printing it shows only the list of regions. For a
+and ribbons are drawn, but printing it shows only the list of regions. To save it
+with \code{saveRDS()}, first convert the links as described in \code{\link[=parse_MCScanX]{parse_MCScanX()}}. For a
 result called \code{found}, the list is the data frame \code{found$regions}, with one row
 per region: the given region in the first row, with only \code{region} and \code{genome}
 filled in, then the regions collinear with it, best first. The columns are

@@ -40,6 +40,8 @@
 #'   `NA` if unknown, and `array` numbers the tandem arrays) and `links` (one row per collinear pair and direction; a pair
 #'   found in several blocks is kept once, from the largest block). `links` is a polars
 #'   data frame, because it can have millions of rows; `tibble::as_tibble()` converts it.
+#'   Convert it before you save the result with `saveRDS()`:
+#'   `syn$links <- tibble::as_tibble(syn$links)`. [find_regions()] accepts both.
 #' @export
 #' @examples
 #' dir <- system.file("extdata", package = "MCScanX.gggenomes")
@@ -85,7 +87,8 @@ write_tables <- function(tables, out) {
 }
 
 # 列の数がそろわない行のあるファイルを、すべて文字のまま読む。足りない列は null になる。
-# 全対全の比較では .collinearity が 1 GB 近くになるので、必要な行だけを取り出せる lazy で読む
+# 全対全の比較では .collinearity が 1 GB 近くになるので、必要な行だけを取り出せる lazy で読む。
+# 注釈文に UTF-8 でない文字（Latin-1 など）のある GFF3 も読めるよう、不正なバイトは置き換える
 scan_tsv <- function(path, columns) {
   pl$scan_csv(
     path.expand(path),
@@ -93,6 +96,7 @@ scan_tsv <- function(path, columns) {
     has_header = FALSE,
     schema = stats::setNames(rep(list(pl$String), length(columns)), columns),
     quote_char = NULL,
+    encoding = "utf8-lossy",
     truncate_ragged_lines = TRUE,
     missing_columns = "insert",
     glob = FALSE
@@ -239,9 +243,9 @@ read_collinearity <- function(path, genes) {
     orientation = header[, 6]
   )
 
-  # "  0-  0:<TAB>spA_g001<TAB>spB_g001<TAB>  1e-50"
+  # "  0-  0:<TAB>spA_g001<TAB>spB_g001<TAB>  1e-50"。空白だけの行は、ペアではないので除く
   pairs <- lines$
-    filter(pl$col("block")$str$starts_with("#")$not())$
+    filter(pl$col("block")$str$contains("^\\s*(#|$)")$not())$
     with_columns(
       pl$col("block")$str$extract("^\\s*(\\d+)-")$cast(pl$Int32),
       pl$col(c("gene1", "gene2", "e_value"))$str$strip_chars()
@@ -380,6 +384,18 @@ both_directions <- function(links) {
 
 # gene1 が genes に含まれるペアを、R の表として取り出す
 links_from <- function(links, genes) {
-  polars::as_polars_df(links)$filter(pl$col("gene1")$is_in(list(genes))) |>
+  # polars の表は R の外のメモリにあり、saveRDS() では中身が保存されない
+  links <- tryCatch(
+    polars::as_polars_df(links)$lazy(),
+    error = \(e) {
+      stop(
+        "the links cannot be read, probably because the result was saved and loaded again; ",
+        "run parse_MCScanX() again, and before saving, convert them with ",
+        "syn$links <- tibble::as_tibble(syn$links)",
+        call. = FALSE
+      )
+    }
+  )
+  links$filter(pl$col("gene1")$is_in(list(genes)))$collect() |>
     tibble::as_tibble()
 }

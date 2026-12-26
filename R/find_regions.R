@@ -24,7 +24,8 @@
 #'   further apart as one track, with the genes between them. A block is never split.
 #'
 #' @return An object for [plot_synteny()]. It also holds `syn`, from which the genes
-#'   and ribbons are drawn, but printing it shows only the list of regions. For a
+#'   and ribbons are drawn, but printing it shows only the list of regions. To save it
+#'   with `saveRDS()`, first convert the links as described in [parse_MCScanX()]. For a
 #'   result called `found`, the list is the data frame `found$regions`, with one row
 #'   per region: the given region in the first row, with only `region` and `genome`
 #'   filled in, then the regions collinear with it, best first. The columns are

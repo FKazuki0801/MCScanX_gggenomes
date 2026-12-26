@@ -1,3 +1,8 @@
+# MCScanX.gggenomes 0.8.1
+
+- `parse_MCScanX()` again reads GFF3 and BED files with characters that are not UTF-8, and `.collinearity` files with lines of only spaces. Version 0.8.0 stopped with an error.
+- `find_regions()` and `plot_synteny()` say what to do if they are given a result that was saved with `saveRDS()` while `links` was a polars data frame. This also applies to the result of `find_regions()`. To save either, first run `syn$links <- tibble::as_tibble(syn$links)`.
+
 # MCScanX.gggenomes 0.8.0
 
 - `parse_MCScanX()` reads the files with [polars](https://pola-rs.github.io/r-polars/) and is much faster with large results. The tables it writes are the same as before.

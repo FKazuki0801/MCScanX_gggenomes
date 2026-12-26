@@ -73,3 +73,32 @@ test_that("pairs of a block without a header are an error", {
   )
   expect_error(parse_example(prefix), "block 999")
 })
+
+test_that("blank lines in .collinearity are ignored", {
+  prefix <- withr::local_tempfile()
+  for (ext in c(".gff", ".tandem", ".collinearity")) {
+    file.copy(paste0(example_prefix(), ext), paste0(prefix, ext))
+  }
+  cat("\n  \n \t\n", file = paste0(prefix, ".collinearity"), append = TRUE)
+  expect_equal(
+    tibble::as_tibble(parse_example(prefix)$links),
+    tibble::as_tibble(parse_example()$links)
+  )
+})
+
+test_that("a saved result works if links is a tibble, and otherwise the error says what to do", {
+  reload <- function(x) {
+    path <- withr::local_tempfile(fileext = ".rds")
+    saveRDS(x, path)
+    readRDS(path)
+  }
+  syn <- parse_example()
+  found <- find_regions(syn, "spA_g012", flank = 4)
+  expect_error(find_regions(reload(syn), "spA_g012"), "run parse_MCScanX() again", fixed = TRUE)
+  expect_error(plot_synteny(reload(found), font = "sans"), "run parse_MCScanX() again", fixed = TRUE)
+
+  syn$links <- tibble::as_tibble(syn$links)
+  again <- find_regions(reload(syn), "spA_g012", flank = 4)
+  expect_equal(again$regions, found$regions)
+  expect_no_error(plot_synteny(reload(again), font = "sans"))
+})

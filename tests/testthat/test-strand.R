@@ -61,6 +61,14 @@ test_that("GFF3 files with Windows line ends or gzip give the same strands", {
   expect_equal(parse_strand(zipped)$genes$strand, g$strand)
 })
 
+test_that("GFF3 files with characters that are not UTF-8 are read", {
+  g <- syn$genes
+  latin1 <- withr::local_tempfile(fileext = ".gff3")
+  writeLines(readLines(local_gff3(g, paste0("ID=", g$gene, ";Note=caf\xe9"))), latin1, useBytes = TRUE)
+  expect_true(as.raw(0xe9) %in% readBin(latin1, "raw", file.size(latin1)))
+  expect_equal(parse_strand(latin1)$genes$strand, g$strand)
+})
+
 test_that("several files are combined, and genes of unknown strand are reported", {
   g <- syn$genes
   files <- vapply(split(g, g$genome), \(x) local_gff3(x, paste0("ID=", x$gene), env = parent.frame(2)), "")

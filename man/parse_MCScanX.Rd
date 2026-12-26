@@ -25,6 +25,8 @@ A list of two tables: \code{genes} (one row per gene; \code{strand} is \code{+},
 \code{NA} if unknown, and \code{array} numbers the tandem arrays) and \code{links} (one row per collinear pair and direction; a pair
 found in several blocks is kept once, from the largest block). \code{links} is a polars
 data frame, because it can have millions of rows; \code{tibble::as_tibble()} converts it.
+Convert it before you save the result with \code{saveRDS()}:
+\code{syn$links <- tibble::as_tibble(syn$links)}. \code{\link[=find_regions]{find_regions()}} accepts both.
 }
 \description{
 Reads the input and output files of an MCScanX run, writes them as three

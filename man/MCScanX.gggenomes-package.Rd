@@ -8,4 +8,12 @@
 \description{
 Finds the regions that are collinear with a focal gene or region in 'MCScanX' results and draws them, gene by gene and on a physical scale, as a 'ggplot2' figure built on 'gggenomes'. This is not an official part of 'MCScanX'.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/FKazuki0801/MCScanX_gggenomes}
+  \item Report bugs at \url{https://github.com/FKazuki0801/MCScanX_gggenomes/issues}
+}
+
+}
 \keyword{internal}
