@@ -1,0 +1,7 @@
+{
+  "title": "MCScanX.gggenomes: Draw Microsynteny from 'MCScanX' Results with 'gggenomes'",
+  "description": "An R package that finds the regions collinear with a focal gene or region in MCScanX results and draws them, gene by gene and on a physical scale, as a ggplot2 figure built on gggenomes. It is not an official part of MCScanX.",
+  "upload_type": "software",
+  "creators": [{"name": "Fukushima, Kazuki"}],
+  "license": "MIT"
+}

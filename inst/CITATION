@@ -1,0 +1,39 @@
+citHeader("To cite MCScanX.gggenomes in publications, please cite the package, MCScanX, and gggenomes:")
+
+bibentry(
+  bibtype = "Manual",
+  title = "MCScanX.gggenomes: Draw Microsynteny from 'MCScanX' Results with 'gggenomes'",
+  author = person("Kazuki", "Fukushima"),
+  year = "2026",
+  note = paste("R package version", meta$Version),
+  url = "https://github.com/FKazuki0801/MCScanX_gggenomes"
+)
+
+bibentry(
+  bibtype = "Article",
+  title = "MCScanX: a toolkit for detection and evolutionary analysis of gene synteny and collinearity",
+  author = c(
+    person("Yupeng", "Wang"), person("Haibao", "Tang"), person("Jeremy D", "DeBarry"),
+    person("Xu", "Tan"), person("Jingping", "Li"), person("Xiyin", "Wang"),
+    person("Tae-ho", "Lee"), person("Huizhe", "Jin"), person("Barry", "Marler"),
+    person("Hui", "Guo"), person("Jessica C", "Kissinger"), person("Andrew H", "Paterson")
+  ),
+  journal = "Nucleic Acids Research",
+  year = "2012",
+  volume = "40",
+  number = "7",
+  pages = "e49",
+  doi = "10.1093/nar/gkr1293"
+)
+
+bibentry(
+  bibtype = "Article",
+  title = "gggenomes: effective and versatile visualizations for comparative genomics",
+  author = c(
+    person("Thomas", "Hackl"), person("Markus", "Ankenbrand"), person("Bart", "van Adrichem"),
+    person("David", "Wilkins"), person("Kristina", "Haslinger")
+  ),
+  journal = "arXiv",
+  year = "2024",
+  doi = "10.48550/arXiv.2411.13556"
+)

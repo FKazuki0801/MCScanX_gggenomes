@@ -6,3 +6,4 @@
 ^docs$
 ^For_all_test$
 ^\.claude$
+^\.zenodo\.json$

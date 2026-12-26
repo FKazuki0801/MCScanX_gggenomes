@@ -190,10 +190,11 @@ p +
 
 ## 引用
 
-図を使用する際は、MCScanX と gggenomes を引用してください。
+図を使用する際は、このパッケージと MCScanX、gggenomes を引用してください。R で `citation("MCScanX.gggenomes")` を実行すると、インストールされている版の番号を含む3件の書誌情報が BibTeX 付きで表示されます。
 
+- Fukushima K (2026) MCScanX.gggenomes: Draw Microsynteny from 'MCScanX' Results with 'gggenomes'. R package. <https://github.com/FKazuki0801/MCScanX_gggenomes>
 - Wang Y, et al. (2012) MCScanX: a toolkit for detection and evolutionary analysis of gene synteny and collinearity. *Nucleic Acids Research*. <https://pubmed.ncbi.nlm.nih.gov/22217600/>
-- gggenomes: R で `citation("gggenomes")` を実行してください。
+- Hackl T, et al. (2024) gggenomes: effective and versatile visualizations for comparative genomics. *arXiv*. <https://doi.org/10.48550/arXiv.2411.13556>
 
 ## 変更履歴
 

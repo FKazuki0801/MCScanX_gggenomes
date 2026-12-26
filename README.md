@@ -190,10 +190,11 @@ Use `ggplot2::theme()` rather than replacing the whole theme with `theme_minimal
 
 ## Citation
 
-Please cite MCScanX and gggenomes when you use the figures.
+When you use the figures, please cite this package, MCScanX, and gggenomes. `citation("MCScanX.gggenomes")` prints all three, with BibTeX entries and the version you have installed.
 
+- Fukushima K (2026) MCScanX.gggenomes: Draw Microsynteny from 'MCScanX' Results with 'gggenomes'. R package. <https://github.com/FKazuki0801/MCScanX_gggenomes>
 - Wang Y, et al. (2012) MCScanX: a toolkit for detection and evolutionary analysis of gene synteny and collinearity. *Nucleic Acids Research*. <https://pubmed.ncbi.nlm.nih.gov/22217600/>
-- gggenomes: run `citation("gggenomes")` in R.
+- Hackl T, et al. (2024) gggenomes: effective and versatile visualizations for comparative genomics. *arXiv*. <https://doi.org/10.48550/arXiv.2411.13556>
 
 ## Changes
 
