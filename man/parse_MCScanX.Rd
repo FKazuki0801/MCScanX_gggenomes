@@ -9,7 +9,8 @@ parse_MCScanX(prefix, out = prefix, genome = NULL, strand = NULL)
 \arguments{
 \item{prefix}{Path and prefix given to MCScanX, e.g. \code{"MCScanX"}.}
 
-\item{out}{Path and prefix of the files to write.}
+\item{out}{Path and prefix of the files to write. If \code{NULL}, no files are written,
+which saves time with large results.}
 
 \item{genome}{Optional regular expression matching the genome name inside
 each chromosome name, e.g. \code{"^[^_]+"}. If \code{NULL} (default), chromosome
@@ -20,9 +21,10 @@ columns, from which to read the strand of the genes, e.g.
 \code{c("At.gff3.gz", "Al.gff3.gz")}.}
 }
 \value{
-A list of two tibbles: \code{genes} (one row per gene; \code{strand} is \code{+}, \code{-}, or
+A list of two tables: \code{genes} (one row per gene; \code{strand} is \code{+}, \code{-}, or
 \code{NA} if unknown, and \code{array} numbers the tandem arrays) and \code{links} (one row per collinear pair and direction; a pair
-found in several blocks is kept once, from the largest block).
+found in several blocks is kept once, from the largest block). \code{links} is a polars
+data frame, because it can have millions of rows; \code{tibble::as_tibble()} converts it.
 }
 \description{
 Reads the input and output files of an MCScanX run, writes them as three

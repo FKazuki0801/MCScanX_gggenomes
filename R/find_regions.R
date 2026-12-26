@@ -171,8 +171,8 @@ genes_in <- function(genes, region) {
 # MCScanX が 1 つの並びとした block は分けない。逆位などで並びが複数の block に切れても 1 つの領域として描けるよう、
 # 重なる block と、間隔が max_gap 以内の block はまとめる
 partner_regions <- function(window, syn, focus, max_gap) {
-  partners <- syn$links |>
-    filter(gene1 %in% window$gene, !gene2 %in% window$gene) |>
+  partners <- links_from(syn$links, window$gene) |>
+    filter(!gene2 %in% window$gene) |>
     inner_join(syn$genes, by = c(gene2 = "gene")) |>
     mutate(order1 = window$order[match(gene1, window$gene)])
   if (nrow(partners) == 0) {

@@ -1,6 +1,7 @@
 #' @keywords internal
 #' @import dplyr
 #' @import ggplot2
+#' @importFrom polars pl
 #' @importFrom stringr fixed str_c str_extract str_flatten str_flatten_comma str_match str_remove str_remove_all str_split_fixed
 #' @importFrom tibble tibble
 "_PACKAGE"

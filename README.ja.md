@@ -15,10 +15,11 @@ MCScanX.gggenomes は、[MCScanX](https://github.com/wyp1125/MCScanX) の結果�
 
 ## インストール
 
-R 4.3.0 以上が必要です。[pak](https://pak.r-lib.org/) を使って GitHub からインストールします。必要な依存パッケージも一緒に入ります。
+R 4.3.0 以上が必要です。[pak](https://pak.r-lib.org/) を使って GitHub からインストールします。必要な依存パッケージも一緒に入ります。そのうち [polars](https://pola-rs.github.io/r-polars/) は CRAN にないので、先に R-multiverse のリポジトリを追加します。
 
 ```r
 # install.packages("pak")
+pak::repo_add(multiverse = "https://community.r-multiverse.org")
 pak::pak("FKazuki0801/MCScanX_gggenomes")
 ```
 

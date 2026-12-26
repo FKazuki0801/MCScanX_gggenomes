@@ -20,8 +20,9 @@ test_that("parse_MCScanX() returns genes with tandem arrays and links in both di
   in_array <- syn$genes$gene[!is.na(syn$genes$array)]
   expect_equal(in_array, c("spA_g011", "spA_g012"))
   expect_equal(unique(syn$genes$genome), c("spA", "spB", "spC"))
-  expect_equal(nrow(syn$links), 2 * 54)
-  expect_setequal(syn$links$gene1, syn$links$gene2)
+  links <- tibble::as_tibble(syn$links)
+  expect_equal(nrow(links), 2 * 54)
+  expect_setequal(links$gene1, links$gene2)
 })
 
 test_that("parse_MCScanX() writes the three tables", {
@@ -32,6 +33,15 @@ test_that("parse_MCScanX() writes the three tables", {
   expect_equal(blocks$orientation, c("plus", "minus"))
   spC <- syn$genes[syn$genes$genome == "spC" & syn$genes$order %in% c(1:30)[-c(26, 20, 11)], ]
   expect_equal(c(blocks$start2[2], blocks$end2[2]), c(min(spC$start), max(spC$end)))
+})
+
+test_that("parse_MCScanX() writes nothing with out = NULL, and returns the same", {
+  prefix <- local_example()
+  before <- list.files(dirname(prefix))
+  expect_no_message(quiet <- parse_MCScanX(prefix, out = NULL, genome = "^[^_]+"))
+  expect_equal(list.files(dirname(prefix)), before)
+  expect_equal(quiet$genes, syn$genes)
+  expect_equal(tibble::as_tibble(quiet$links), tibble::as_tibble(syn$links))
 })
 
 test_that("genome names keep chromosome names by default and can be extracted by regex", {
@@ -359,4 +369,24 @@ test_that("ribbons to a reversed track are not twisted", {
   links <- gggenomes::pull_links(plot_synteny(found, show, font = "sans"))
   expect_true(any(links$seq_id2 == "3"))
   expect_equal(links$x < links$xend, links$xmin < links$xmax)
+})
+
+test_that("adjacent_only leaves out ribbons across a track, but not the fill of their genes", {
+  # spA の 5 番の相手は、間の spB になく、spC だけにある
+  toy <- toy_syn(c(spA1 = 50, spB1 = 50, spC1 = 50), rbind(
+    toy_block(1L, "spA1", 1:4, "spB1", 1:4),
+    toy_block(2L, "spA1", 1:5, "spC1", 1:5)
+  ))
+  one <- find_regions(toy, "spA1:1000-5500")
+  show <- match(c("spA", "spB", "spC"), substr(one$regions$region, 1, 3))
+  ends <- function(p) {
+    links <- gggenomes::pull_links(p)
+    sort(unique(paste(links$seq_id, links$seq_id2)))
+  }
+  all <- plot_synteny(one, show, font = "sans")
+  near <- plot_synteny(one, show, font = "sans", adjacent_only = TRUE)
+  expect_true("1 3" %in% ends(all))
+  expect_equal(ends(near), "1 2")
+  expect_equal(gggenomes::pull_genes(near)$class, gggenomes::pull_genes(all)$class)
+  expect_error(plot_synteny(one, adjacent_only = NA), "adjacent_only must be")
 })

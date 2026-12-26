@@ -27,7 +27,8 @@
 #' or that are found on both strands, get `NA` and a warning is given.
 #'
 #' @param prefix Path and prefix given to MCScanX, e.g. `"MCScanX"`.
-#' @param out Path and prefix of the files to write.
+#' @param out Path and prefix of the files to write. If `NULL`, no files are written,
+#'   which saves time with large results.
 #' @param genome Optional regular expression matching the genome name inside
 #'   each chromosome name, e.g. `"^[^_]+"`. If `NULL` (default), chromosome
 #'   names are used as they are.
@@ -35,9 +36,10 @@
 #'   columns, from which to read the strand of the genes, e.g.
 #'   `c("At.gff3.gz", "Al.gff3.gz")`.
 #'
-#' @return A list of two tibbles: `genes` (one row per gene; `strand` is `+`, `-`, or
+#' @return A list of two tables: `genes` (one row per gene; `strand` is `+`, `-`, or
 #'   `NA` if unknown, and `array` numbers the tandem arrays) and `links` (one row per collinear pair and direction; a pair
-#'   found in several blocks is kept once, from the largest block).
+#'   found in several blocks is kept once, from the largest block). `links` is a polars
+#'   data frame, because it can have millions of rows; `tibble::as_tibble()` converts it.
 #' @export
 #' @examples
 #' dir <- system.file("extdata", package = "MCScanX.gggenomes")
@@ -60,20 +62,40 @@ parse_MCScanX <- function(prefix, out = prefix, genome = NULL, strand = NULL) {
   tandem <- read_tandem(str_c(prefix, ".tandem"))
   genes <- add_strand(genes, strand)
 
-  tables <- list(
-    genes = genes,
-    blocks = collinearity$blocks,
-    links = collinearity$links
-  )
-  for (table in names(tables)) {
-    path <- str_c(out, "_", table, ".tsv.gz")
-    readr::write_tsv(tables[[table]], path, na = "", progress = FALSE)
-    message("Wrote ", path)
+  if (!is.null(out)) {
+    write_tables(list(
+      genes = polars::as_polars_df(genes),
+      blocks = polars::as_polars_df(collinearity$blocks),
+      links = collinearity$links
+    ), out)
   }
 
   list(
     genes = mark_tandem_arrays(genes, tandem),
     links = both_directions(collinearity$links)
+  )
+}
+
+write_tables <- function(tables, out) {
+  for (table in names(tables)) {
+    path <- str_c(out, "_", table, ".tsv.gz")
+    tables[[table]]$write_csv(path.expand(path), separator = "\t", compression = "gzip")
+    message("Wrote ", path)
+  }
+}
+
+# 列の数がそろわない行のあるファイルを、すべて文字のまま読む。足りない列は null になる。
+# 全対全の比較では .collinearity が 1 GB 近くになるので、必要な行だけを取り出せる lazy で読む
+scan_tsv <- function(path, columns) {
+  pl$scan_csv(
+    path.expand(path),
+    separator = "\t",
+    has_header = FALSE,
+    schema = stats::setNames(rep(list(pl$String), length(columns)), columns),
+    quote_char = NULL,
+    truncate_ragged_lines = TRUE,
+    missing_columns = "insert",
+    glob = FALSE
   )
 }
 
@@ -127,7 +149,7 @@ add_strand <- function(genes, paths) {
     )
   }
   # trans-splicing の遺伝子や、別の遺伝子と重なる名前は、両方の鎖に現れる
-  known <- filter(found, n() == 1, .by = id)
+  known <- filter(found, !id %in% id[duplicated(id)])
   genes <- mutate(genes, strand = known$strand[match(gene, known$id)])
   unknown <- genes$gene[is.na(genes$strand)]
   if (length(unknown) > 0) {
@@ -152,39 +174,56 @@ read_strand <- function(path, ids) {
   if (!file.exists(path)) {
     stop("strand file not found: ", path, call. = FALSE)
   }
-  lines <- readr::read_lines(path, progress = FALSE)
-  # GFF3 の末尾に付くことのある塩基配列は、タブがないので除かれる
-  lines <- lines[!startsWith(lines, "#") & grepl("\t", lines, fixed = TRUE)]
-  fields <- str_split_fixed(lines, "\t", 10)
-  is_number <- function(columns) all(grepl("^[0-9]+$", fields[, columns]))
-  is_gff3 <- is_number(4:5) && all(fields[, 7] %in% c("+", "-", ".", "?"))
-  is_bed <- is_number(2:3) && all(fields[, 6] %in% c("+", "-", "."))
-  if (length(lines) == 0 || !(is_gff3 || is_bed)) {
+  lines <- scan_tsv(path, str_c("X", 1:9))$
+    with_columns(pl$all()$fill_null("")$str$strip_chars_end("\r"))$
+    # GFF3 の末尾に付くことのある塩基配列は、1 列目にしか値がない
+    filter(
+      pl$col("X1")$str$starts_with("#")$not(),
+      pl$any_horizontal(pl$col(str_c("X", 2:9)) != "")
+    )$
+    collect()
+  form <- lines$select(
+    gff3 = (pl$col("X4")$str$contains("^[0-9]+$") &
+      pl$col("X5")$str$contains("^[0-9]+$") &
+      pl$col("X7")$is_in(list(c("+", "-", ".", "?"))))$all(),
+    bed = (pl$col("X2")$str$contains("^[0-9]+$") &
+      pl$col("X3")$str$contains("^[0-9]+$") &
+      pl$col("X6")$is_in(list(c("+", "-", "."))))$all()
+  ) |>
+    tibble::as_tibble()
+  if (nrow(lines) == 0 || !(form$gff3 || form$bed)) {
     stop("not a GFF3 file or a BED file with six columns: ", path, call. = FALSE)
   }
 
-  if (is_gff3) {
+  if (form$gff3) {
     found <- lapply(GFF3_IDS, \(key) {
-      tibble(
-        id = str_match(fields[, 9], str_c("(?:^|;)\\s*", key, "=([^;]+)"))[, 2],
-        strand = fields[, 7]
+      lines$lazy()$select(
+        id = pl$col("X9")$str$extract(str_c("(?:^|;)\\s*", key, "=([^;]+)")),
+        strand = pl$col("X7")
       )
-    }) |>
-      bind_rows()
-    found <- bind_rows(found, mutate(found, id = str_remove(id, GFF3_ID_PREFIX)))
+    })
+    found <- do.call(pl$concat, found)$drop_nulls("id")
+    found <- pl$concat(
+      found,
+      found$with_columns(pl$col("id")$str$replace(GFF3_ID_PREFIX, ""))
+    )
   } else {
-    found <- tibble(id = fields[, 4], strand = fields[, 6])
+    found <- lines$lazy()$select(id = pl$col("X4"), strand = pl$col("X6"))
   }
-  found |>
-    filter(id %in% ids, strand %in% c("+", "-")) |>
-    distinct()
+  found$
+    filter(pl$col("strand")$is_in(list(c("+", "-"))))$
+    join(polars::as_polars_lf(tibble(id = ids)), on = "id", how = "semi")$
+    unique()$
+    collect() |>
+    tibble::as_tibble()
 }
 
 read_collinearity <- function(path, genes) {
+  lines <- scan_tsv(path, c("block", "gene1", "gene2", "e_value"))
   # "## Alignment 0: score=1350.0 e_value=1e-100 N=27 spA_Chr1&spB_Chr1 plus"
-  lines <- readr::read_lines(path, progress = FALSE)
+  header <- lines$filter(pl$col("block")$str$starts_with("## Alignment "))$collect()
   header <- str_match(
-    lines[startsWith(lines, "## Alignment ")],
+    as.vector(header[["block"]]),
     "^## Alignment (\\d+): score=(\\S+) e_value=(\\S+) N=(\\d+) \\S+ (plus|minus)"
   )
   stopifnot(
@@ -201,25 +240,66 @@ read_collinearity <- function(path, genes) {
   )
 
   # "  0-  0:<TAB>spA_g001<TAB>spB_g001<TAB>  1e-50"
-  pairs <- readr::read_tsv(
-    path,
-    col_names = c("block", "gene1", "gene2", "e_value"),
-    col_types = "cccc",
-    comment = "#",
-    progress = FALSE
-  ) |>
-    mutate(block = as.integer(str_remove(block, "-.*")))
-  unknown <- setdiff(c(pairs$gene1, pairs$gene2), genes$gene)
-  if (length(unknown) > 0) {
+  pairs <- lines$
+    filter(pl$col("block")$str$starts_with("#")$not())$
+    with_columns(
+      pl$col("block")$str$extract("^\\s*(\\d+)-")$cast(pl$Int32),
+      pl$col(c("gene1", "gene2", "e_value"))$str$strip_chars()
+    )$
+    collect()
+  positions <- polars::as_polars_lf(genes[c("genome", "chr", "order", "gene", "start", "end")])
+  unknown <- pl$concat(
+    pairs$lazy()$select(gene = "gene1"),
+    pairs$lazy()$select(gene = "gene2")
+  )$unique(maintain_order = TRUE)$
+    join(positions, on = "gene", how = "anti", maintain_order = "left")$
+    collect()
+  if (nrow(unknown) > 0) {
     stop(
-      length(unknown),
+      nrow(unknown),
       " genes in <prefix>.collinearity are not in <prefix>.gff, e.g. ",
-      unknown[1],
+      as.vector(unknown[["gene"]])[1],
       call. = FALSE
     )
   }
+
+  side <- function(n) {
+    positions$rename(!!!stats::setNames(
+      as.list(str_c(c("genome", "chr", "order", "gene", "start", "end"), n)),
+      c("genome", "chr", "order", "gene", "start", "end")
+    ))
+  }
+  links <- pairs$lazy()$
+    join(side(1), on = "gene1", how = "left", maintain_order = "left")$
+    join(side(2), on = "gene2", how = "left", maintain_order = "left")$
+    join(
+      polars::as_polars_lf(headers[c("block", "orientation")]),
+      on = "block",
+      how = "left",
+      maintain_order = "left"
+    )$
+    select(
+      "block", "orientation",
+      "genome1", "chr1", "order1", "gene1", "start1", "end1",
+      "genome2", "chr2", "order2", "gene2", "start2", "end2",
+      "e_value"
+    )$
+    collect()
+  spans <- links$lazy()$
+    group_by("block", .maintain_order = TRUE)$
+    agg(
+      pl$col(c("genome1", "chr1"))$first(),
+      pl$col("start1")$min(),
+      pl$col("end1")$max(),
+      pl$col(c("genome2", "chr2"))$first(),
+      pl$col("start2")$min(),
+      pl$col("end2")$max(),
+      n_read = pl$len()$cast(pl$Int32)
+    )$
+    collect() |>
+    tibble::as_tibble()
   # ヘッダーのない block のペアは向きが分からず、下のペア数の照合でも数えられない
-  stray <- setdiff(pairs$block, headers$block)
+  stray <- setdiff(spans$block, headers$block)
   if (length(stray) > 0) {
     stop(
       "pairs without an '## Alignment' line in <prefix>.collinearity: block ",
@@ -228,7 +308,7 @@ read_collinearity <- function(path, genes) {
     )
   }
   # ペアの数がヘッダーの N= と違えば、ファイルが途中で切れている
-  n_read <- tabulate(match(pairs$block, headers$block), nrow(headers))
+  n_read <- coalesce(spans$n_read[match(headers$block, spans$block)], 0L)
   if (any(n_read != headers$n_pairs)) {
     stop(
       "incomplete block in <prefix>.collinearity: ",
@@ -236,30 +316,10 @@ read_collinearity <- function(path, genes) {
       call. = FALSE
     )
   }
-
-  side <- function(ids, n) {
-    rename_with(genes[match(ids, genes$gene), ], \(column) str_c(column, n))
-  }
-  links <- bind_cols(
-    block = pairs$block,
-    orientation = headers$orientation[match(pairs$block, headers$block)],
-    side(pairs$gene1, 1),
-    side(pairs$gene2, 2),
-    e_value = pairs$e_value
+  list(
+    blocks = left_join(headers, select(spans, -"n_read"), by = "block"),
+    links = links
   )
-  spans <- links |>
-    summarise(
-      genome1 = first(genome1),
-      chr1 = first(chr1),
-      start1 = min(start1),
-      end1 = max(end1),
-      genome2 = first(genome2),
-      chr2 = first(chr2),
-      start2 = min(start2),
-      end2 = max(end2),
-      .by = block
-    )
-  list(blocks = left_join(headers, spans, by = "block"), links = links)
 }
 
 # MCScanX はタンデム重複のうち代表の 1 ペアだけを共線性ペアに残すので、残りのコピーを <prefix>.tandem から補う
@@ -289,18 +349,37 @@ mark_tandem_arrays <- function(genes, tandem) {
         !str_c(lag(gene, default = ""), gene, sep = " ") %in% tandem_ids
       )
     ) |>
-    mutate(array = if (n() > 1) array else NA_integer_, .by = array)
+    mutate(
+      array = if_else(duplicated(array) | duplicated(array, fromLast = TRUE), array, NA)
+    )
 }
 
+# 図に出るのは一部のペアだけなので、R の表には変換せず polars のまま持つ（links_from() で取り出す）
 both_directions <- function(links) {
   # 複数の block に同じ遺伝子ペアが現れる場合、最大の block の向きを採用する
-  links <- links |>
-    filter(gene1 != gene2) |>
-    mutate(block_pairs = n(), .by = block) |>
-    mutate(pair_lo = pmin(gene1, gene2), pair_hi = pmax(gene1, gene2)) |>
-    arrange(desc(block_pairs), block) |>
-    distinct(pair_lo, pair_hi, .keep_all = TRUE) |>
+  links <- links$lazy()$
+    filter(pl$col("gene1") != pl$col("gene2"))$
+    with_columns(
+      block_pairs = pl$len()$over("block")$cast(pl$Int32),
+      pair_lo = pl$min_horizontal("gene1", "gene2"),
+      pair_hi = pl$max_horizontal("gene1", "gene2")
+    )$
+    sort("block_pairs", "block", descending = c(TRUE, FALSE), maintain_order = TRUE)$
+    unique(c("pair_lo", "pair_hi"), keep = "first", maintain_order = TRUE)$
     select("block", "block_pairs", "orientation", "gene1", "gene2")
   # MCScanX はペアを片方向だけに書くので、どちらの遺伝子からも相手を引けるよう両方向にする
-  bind_rows(links, rename(links, gene1 = "gene2", gene2 = "gene1"))
+  pl$concat(
+    links,
+    links$select(
+      "block", "block_pairs", "orientation",
+      gene1 = pl$col("gene2"),
+      gene2 = pl$col("gene1")
+    )
+  )$collect()
+}
+
+# gene1 が genes に含まれるペアを、R の表として取り出す
+links_from <- function(links, genes) {
+  polars::as_polars_df(links)$filter(pl$col("gene1")$is_in(list(genes))) |>
+    tibble::as_tibble()
 }

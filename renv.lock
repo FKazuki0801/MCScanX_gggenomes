@@ -1453,6 +1453,12 @@
       "Maintainer": "Lionel Henry <lionel@posit.co>",
       "Repository": "CRAN"
     },
+    "polars": {
+      "Package": "polars",
+      "Version": "2.2.0",
+      "Source": "Repository",
+      "Repository": "https://community.r-multiverse.org"
+    },
     "praise": {
       "Package": "praise",
       "Version": "1.0.0",

@@ -48,6 +48,19 @@ test_that("GFF3 IDs are matched with different attributes and prefixes", {
   expect_error(parse_strand(local_gff3(g, other)), "no gene ID of <prefix>.gff")
 })
 
+test_that("GFF3 files with Windows line ends or gzip give the same strands", {
+  g <- syn$genes
+  lines <- readLines(local_gff3(g, paste0("ID=", g$gene)))
+  windows <- withr::local_tempfile(fileext = ".gff3")
+  writeLines(lines, windows, sep = "\r\n")
+  zipped <- withr::local_tempfile(fileext = ".gff3.gz")
+  con <- gzfile(zipped, "w")
+  writeLines(lines, con)
+  close(con)
+  expect_equal(parse_strand(windows)$genes$strand, g$strand)
+  expect_equal(parse_strand(zipped)$genes$strand, g$strand)
+})
+
 test_that("several files are combined, and genes of unknown strand are reported", {
   g <- syn$genes
   files <- vapply(split(g, g$genome), \(x) local_gff3(x, paste0("ID=", x$gene), env = parent.frame(2)), "")

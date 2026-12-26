@@ -1,3 +1,14 @@
+# MCScanX.gggenomes 0.8.0
+
+- `parse_MCScanX()` reads the files with [polars](https://pola-rs.github.io/r-polars/) and is much faster with large results. The tables it writes are the same as before.
+- polars is a new dependency. It is not on CRAN; the README shows how to install it.
+- `links` in the result of `parse_MCScanX()` is now a polars data frame. Use `tibble::as_tibble()` to convert it. It cannot be saved with `saveRDS()`; run `parse_MCScanX()` again instead.
+- `parse_MCScanX()` writes no tables if `out` is `NULL`.
+
+# MCScanX.gggenomes 0.7.0
+
+- `plot_synteny()` has a new argument, `adjacent_only`. With `TRUE`, ribbons join only neighbouring tracks, which keeps figures with many tracks readable. The default draws the same ribbons as before.
+
 # MCScanX.gggenomes 0.6.0
 
 - `find_regions()` has a new argument, `max_gap`, the largest distance in genes between blocks that are joined into one region. The default, 25, gives the same regions as before. Unlike the argument of that name in 0.2.0, it never splits a block.

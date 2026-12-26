@@ -15,10 +15,11 @@ The region around *FLC* (AT5G10140) in *Arabidopsis thaliana* and the collinear 
 
 ## Installation
 
-You need R 4.3.0 or later. Install the package from GitHub with [pak](https://pak.r-lib.org/), which also installs the packages it depends on.
+You need R 4.3.0 or later. Install the package from GitHub with [pak](https://pak.r-lib.org/), which also installs the packages it depends on. One of them, [polars](https://pola-rs.github.io/r-polars/), is not on CRAN, so add the R-multiverse repository first.
 
 ```r
 # install.packages("pak")
+pak::repo_add(multiverse = "https://community.r-multiverse.org")
 pak::pak("FKazuki0801/MCScanX_gggenomes")
 ```
 

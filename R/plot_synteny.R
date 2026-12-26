@@ -38,6 +38,10 @@
 #' @param ribbon_colour Colour of the ribbons.
 #' @param curve Curvature of the ribbons; 0 draws them straight.
 #' @param font Font family.
+#' @param adjacent_only If `TRUE`, ribbons join only neighbouring tracks. By default,
+#'   a gene without a partner in the next track is joined to its partner further
+#'   down, across the tracks between them. The fill of the genes is the same in both
+#'   cases.
 #'
 #' @return A `gggenomes` (and `ggplot2`) object. Additional features, links, or
 #'   tracks can be layered onto it with `gggenomes` (tracks are indexed from top
@@ -70,12 +74,14 @@ plot_synteny <- function(
   colours = c("#009988", "#FFFFFF", "#CC3311"),
   ribbon_colour = "#44BB99",
   curve = 5,
-  font = "Helvetica Neue"
+  font = "Helvetica Neue",
+  adjacent_only = FALSE
 ) {
   stopifnot(
     "colours must be three colours" = length(colours) == 3,
     "labels must be named by genome, such as c(spA = \"Species a\")" =
-      is.null(labels) || !is.null(names(labels))
+      is.null(labels) || !is.null(names(labels)),
+    "adjacent_only must be TRUE or FALSE" = isTRUE(adjacent_only) || isFALSE(adjacent_only)
   )
   tracks <- read_tracks(found, show, focus)
   shown <- tracks$genes
@@ -85,7 +91,9 @@ plot_synteny <- function(
     warning("the focal gene is not in the regions shown: ", focus, call. = FALSE)
   }
   focal <- focal_partners(shown, pairs, focus)
-  ribbons <- ribbon_table(shown, pairs, focal, ribbon_colour, colours[3])
+  # 遺伝子の色は、リボンを省いた相手も含めて決める。隣のトラックに相手がないだけの遺伝子を、対応なしと見せないため
+  joined <- if (adjacent_only) filter(pairs, track2 == track + 1) else pairs
+  ribbons <- ribbon_table(shown, joined, focal, ribbon_colour, colours[3])
   genes <- gene_table(shown, pairs, focal, shorten, colours[3])
 
   # 短縮名が重なる遺伝子は図では元の ID で書くので、凡例もそれに合わせる
@@ -363,7 +371,7 @@ read_tracks <- function(
 
 pairs_between_tracks <- function(shown, links) {
   position <- select(shown, "gene", "track", "order", "start", "end")
-  links |>
+  links_from(links, shown$gene) |>
     inner_join(
       position,
       by = c(gene1 = "gene"),

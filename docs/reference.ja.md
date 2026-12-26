@@ -15,7 +15,7 @@ parse_MCScanX(prefix, out = prefix, genome = NULL, strand = NULL)
 | 引数 | 意味 |
 |---|---|
 | `prefix` | MCScanX のファイルのパスと接頭辞。例: `"MCScanX"` |
-| `out` | 書き出す表のパスと接頭辞。既定では入力ファイルと同じ場所に書き出されます。同名のファイルは上書きされます |
+| `out` | 書き出す表のパスと接頭辞。既定では入力ファイルと同じ場所に書き出されます。同名のファイルは上書きされます。`NULL` にすると、表を書き出しません |
 | `genome` | 染色体名からゲノム名を抜き出す正規表現。例: `"^[^_]+"`。`NULL`（既定）では染色体名をそのまま使います。一致しない染色体は、そのままの名前を残します |
 | `strand` | 遺伝子の転写の向きを読み取る GFF3 ファイルか、6列以上の BED ファイルのパス（省略可）。例: `c("At.gff3.gz", "Al.gff3.gz")`。遺伝子 ID の照合方法は [README](../README.ja.md#転写の向き) で説明しています |
 
@@ -37,7 +37,7 @@ parse_MCScanX(prefix, out = prefix, genome = NULL, strand = NULL)
 | `strand` | 転写の向き。`+` または `-`。分からない場合は `NA` |
 | `array` | その遺伝子が属するタンデム重複の並びの番号。隣にタンデム重複の相手がない場合は `NA` |
 
-`links` は、collinear なペアごとに2行（各方向に1行）の表です。どの遺伝子の相手も `gene1` の列から検索できます。
+`links` は、collinear なペアごとに2行（各方向に1行）の表です。どの遺伝子の相手も `gene1` の列から検索できます。数百万行になることがあるため、polars のデータフレームのまま返します。R の表にするには `tibble::as_tibble(syn$links)` を使います。
 
 | 列 | 意味 |
 |---|---|
@@ -111,7 +111,8 @@ plot_synteny(
   colours = c("#009988", "#FFFFFF", "#CC3311"),
   ribbon_colour = "#44BB99",
   curve = 5,
-  font = "Helvetica Neue"
+  font = "Helvetica Neue",
+  adjacent_only = FALSE
 )
 ```
 
@@ -126,6 +127,7 @@ plot_synteny(
 | `ribbon_colour` | リボンの色 |
 | `curve` | リボンの曲率。0にすると直線になります |
 | `font` | すべての文字のフォント |
+| `adjacent_only` | `TRUE` にすると、隣り合うトラックの間だけにリボンを描きます。既定では、次のトラックに相手がない遺伝子を、間のトラックを越えて、その先の相手と結びます。遺伝子の色はどちらでも同じです |
 
 注目遺伝子のある領域（強調する遺伝子がないときは一番上の領域）を左から右へ描画し、それと逆向きに並ぶ領域は右から左へ描画します。
 

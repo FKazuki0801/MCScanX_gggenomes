@@ -13,7 +13,8 @@ plot_synteny(
   colours = c("#009988", "#FFFFFF", "#CC3311"),
   ribbon_colour = "#44BB99",
   curve = 5,
-  font = "Helvetica Neue"
+  font = "Helvetica Neue",
+  adjacent_only = FALSE
 )
 }
 \arguments{
@@ -41,6 +42,11 @@ the focal gene with its partners.}
 \item{curve}{Curvature of the ribbons; 0 draws them straight.}
 
 \item{font}{Font family.}
+
+\item{adjacent_only}{If \code{TRUE}, ribbons join only neighbouring tracks. By default,
+a gene without a partner in the next track is joined to its partner further
+down, across the tracks between them. The fill of the genes is the same in both
+cases.}
 }
 \value{
 A \code{gggenomes} (and \code{ggplot2}) object. Additional features, links, or

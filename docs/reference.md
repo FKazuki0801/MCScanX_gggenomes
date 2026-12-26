@@ -15,7 +15,7 @@ parse_MCScanX(prefix, out = prefix, genome = NULL, strand = NULL)
 | Argument | Meaning |
 |---|---|
 | `prefix` | Path and prefix of the MCScanX files, for example `"MCScanX"` |
-| `out` | Path and prefix of the tables to write. By default they go next to the input. Files of the same name are replaced |
+| `out` | Path and prefix of the tables to write. By default they go next to the input. Files of the same name are replaced. If `NULL`, no tables are written |
 | `genome` | Optional regular expression matching the genome name inside each chromosome name, for example `"^[^_]+"`. If `NULL` (default), each chromosome keeps its own name. Non-matching chromosomes keep their own name |
 | `strand` | Optional paths of GFF3 files, or BED files with at least six columns, from which to read the strand of the genes, for example `c("At.gff3.gz", "Al.gff3.gz")`. The [README](../README.md#strand) explains how gene IDs are matched |
 
@@ -37,7 +37,7 @@ A list of two tables.
 | `strand` | `+` or `-`; `NA` if unknown |
 | `array` | Number of the tandem array the gene belongs to; `NA` if it has no tandem duplicate next to it |
 
-`links` has two rows per collinear pair, one in each direction, so that the partners of any gene can be looked up in `gene1`.
+`links` has two rows per collinear pair, one in each direction, so that the partners of any gene can be looked up in `gene1`. It is a polars data frame, because it can have millions of rows; `tibble::as_tibble(syn$links)` converts it.
 
 | Column | Meaning |
 |---|---|
@@ -111,7 +111,8 @@ plot_synteny(
   colours = c("#009988", "#FFFFFF", "#CC3311"),
   ribbon_colour = "#44BB99",
   curve = 5,
-  font = "Helvetica Neue"
+  font = "Helvetica Neue",
+  adjacent_only = FALSE
 )
 ```
 
@@ -126,6 +127,7 @@ plot_synteny(
 | `ribbon_colour` | Colour of the ribbons |
 | `curve` | Curvature of the ribbons; 0 makes them straight |
 | `font` | Font of all text |
+| `adjacent_only` | If `TRUE`, ribbons join only neighbouring tracks. By default, a gene without a partner in the next track is joined to its partner further down, across the tracks between them. The fill of the genes is the same in both cases |
 
 The region with the focal gene is drawn left to right, or the top one if no gene is highlighted. Regions that run opposite to it are drawn right to left.
 
