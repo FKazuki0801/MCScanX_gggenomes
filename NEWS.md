@@ -1,3 +1,8 @@
+# MCScanX.gggenomes 0.6.0
+
+- `find_regions()` has a new argument, `max_gap`, the largest distance in genes between blocks that are joined into one region. The default, 25, gives the same regions as before. Unlike the argument of that name in 0.2.0, it never splits a block.
+- Long gene names below the bottom track no longer touch the scale bar in a figure of the recommended size.
+
 # MCScanX.gggenomes 0.5.0
 
 - `parse_MCScanX()` has a new argument, `strand`, which takes GFF3 or BED files. Genes whose strand is found there are drawn by `plot_synteny()` as arrows that point in the direction of transcription. The others are drawn as boxes, as before.

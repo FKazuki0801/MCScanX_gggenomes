@@ -243,7 +243,7 @@ plot_synteny <- function(
         fill = guide_legend(override.aes = list(linewidth = 0.4), order = 1),
         linetype = guide_legend(order = 2)
       ) +
-      scale_y_continuous(expand = expansion(add = c(0.68, 0.86))) +
+      scale_y_continuous(expand = expansion(add = c(bottom_space(names_drawn), 0.86))) +
       coord_cartesian(clip = "off") +
       labs(x = NULL, y = NULL) +
       gggenomes::theme_gggenomes_clean(base_family = font, base_size = TEXT_PT) +
@@ -302,6 +302,24 @@ PANEL_MM <- 254 # width of the longest track in a figure 330 mm wide
 spread <- function(x, gap) {
   i <- seq_along(x) * gap
   stats::isoreg(x - i)$yf + i
+}
+
+# 一番下のトラックの遺伝子名がスケールバーに届かないだけの、下の余白（単位はトラックの間隔）。
+# 推奨の大きさの図で計算する。余白を広げるとトラックの間隔が縮むので、縮んだ後の間隔で名前が収まるように解く
+bottom_space <- function(names_drawn) {
+  n_tracks <- n_distinct(names_drawn$seq_id)
+  below <- names_drawn$short_id[names_drawn$side == -1 & names_drawn$seq_id == n_tracks]
+  if (length(below) == 0) {
+    return(0.68)
+  }
+  # 数字の幅は文字の大きさの 0.556 倍（Helvetica）。2.5 mm は名前とスケールバーの間隔
+  name_mm <- max(nchar(below)) * 0.556 * LABEL_PT / .pt + 2.5
+  # 凡例などを除いたパネルの高さ
+  panel_mm <- (if (n_tracks == 2) 143 else 99 + 52 * (n_tracks - 1)) - 25
+  name_mm <- min(name_mm, panel_mm / 2)
+  # 名前は余白の上端から始まる。パネルの高さは、トラックの間隔の n_tracks + 0.32 + 余白 倍
+  # （トラックの間が n_tracks - 1、上下の名前の位置までが 0.23 ずつ、上の余白が 0.86）
+  max(0.68, name_mm * (n_tracks + 0.32) / (panel_mm - name_mm))
 }
 
 # 一覧から選ばれた領域を上から順に 1 トラックずつとし、その中の遺伝子と、トラックの間のペアを取り出す

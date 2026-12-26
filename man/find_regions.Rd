@@ -4,7 +4,7 @@
 \alias{find_regions}
 \title{Find the regions collinear with a region}
 \usage{
-find_regions(syn, region, flank = 10)
+find_regions(syn, region, flank = 10, max_gap = 25)
 }
 \arguments{
 \item{syn}{Result of \code{\link[=parse_MCScanX]{parse_MCScanX()}}.}
@@ -14,6 +14,10 @@ entirely in it are used. A gene ID stands for the region around that gene.}
 
 \item{flank}{Number of genes on each side when \code{region} is a gene ID. The region
 is widened, if needed, to include all tandem duplicates of the gene.}
+
+\item{max_gap}{Largest distance, in genes, between blocks that are joined into one
+region. The default is that of MAX GAPS in MCScanX. Raise it to draw blocks
+further apart as one track, with the genes between them. A block is never split.}
 }
 \value{
 An object for \code{\link[=plot_synteny]{plot_synteny()}}. It also holds \code{syn}, from which the genes
@@ -46,7 +50,7 @@ groups them into regions. The result is a numbered list of regions, from which
 A region covers the partners of the genes in the given region, not whole MCScanX
 blocks. Partners in the same block are in one region, except when they lie on
 both sides of the given region: then there is one region on each side. Blocks
-that overlap or lie within 25 genes of each other are joined, because an
+that overlap or lie within \code{max_gap} genes of each other are joined, because an
 inversion, for example, breaks one stretch into several blocks.
 
 Regions are ranked by the number of genes with a partner in them. The first one

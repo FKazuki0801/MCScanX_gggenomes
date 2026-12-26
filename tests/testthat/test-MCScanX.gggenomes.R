@@ -174,6 +174,26 @@ test_that("a block is never split, and only neighbouring blocks are joined", {
   expect_equal(nested$blocks[2], "1,2")
 })
 
+test_that("max_gap sets how far apart blocks are joined, but never splits a block", {
+  toy <- toy_syn(c(spA1 = 200, spB1 = 200), rbind(
+    toy_block(1L, "spA1", 96:99, "spB1", 1:4),
+    toy_block(2L, "spA1", 100:104, "spB1", 39:43)
+  ))
+  find <- function(...) find_regions(toy, "spA1_100", flank = 5, ...)$regions
+  expect_equal(nrow(find()), 3)
+  expect_equal(nrow(find(max_gap = 34)), 3)
+  joined <- find(max_gap = 35)
+  expect_equal(joined$region[-1], "spB1:1000-43500")
+  expect_equal(joined$n_genes[2], 9)
+  expect_equal(joined$blocks[2], "1,2")
+
+  whole <- toy_syn(c(spA1 = 200, spB1 = 200), toy_block(1L, "spA1", 96:104, "spB1", c(1:4, 160:164)))
+  expect_equal(nrow(find_regions(whole, "spA1_100", flank = 5, max_gap = 0)$regions), 2)
+  for (max_gap in list(2.5, -1, Inf, c(1, 2))) {
+    expect_error(find(max_gap = max_gap), "max_gap must be")
+  }
+})
+
 test_that("a block on both sides of the given region gives one region on each side", {
   toy <- toy_syn(c(spA1 = 200), toy_block(1L, "spA1", 98:103, "spA1", c(85:87, 115:117)))
   one <- find_regions(toy, "spA1_100", flank = 5)$regions
@@ -303,6 +323,22 @@ test_that("labels may contain quotes and backslashes", {
 test_that("the scale bar uses the chosen font", {
   p <- plot_synteny(found, show, font = "serif")
   expect_equal(p$theme$gggenomes.scalebar.text$family, "serif")
+})
+
+test_that("long names get more space below the bottom track, and only there", {
+  y_range <- function(show, shorten) {
+    p <- plot_synteny(found, show, shorten = shorten, font = "sans")
+    ggplot2::ggplot_build(p)$layout$panel_params[[1]]$y.range
+  }
+  long <- \(id) paste0("XM_0315", id) # 15 文字。相手のない遺伝子には * も付く
+  two <- y_range(2, identity)
+  two_long <- y_range(2, long)
+  expect_lt(two_long[1], two[1])
+  expect_equal(two_long[2], two[2])
+  # トラックが多い図では、15 文字の名前は元の余白に収まる
+  expect_equal(bottom_space(data.frame(seq_id = as.character(1:5), side = c(1, -1, -1, -1, -1), short_id = "XM_031535029.1*")), 0.68)
+  expect_no_error(y_range(2, \(id) paste0(id, strrep("x", 99))))
+  expect_no_error(y_range(1, long))
 })
 
 test_that("every gene has a black outline", {

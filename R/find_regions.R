@@ -7,7 +7,7 @@
 #' A region covers the partners of the genes in the given region, not whole MCScanX
 #' blocks. Partners in the same block are in one region, except when they lie on
 #' both sides of the given region: then there is one region on each side. Blocks
-#' that overlap or lie within 25 genes of each other are joined, because an
+#' that overlap or lie within `max_gap` genes of each other are joined, because an
 #' inversion, for example, breaks one stretch into several blocks.
 #'
 #' Regions are ranked by the number of genes with a partner in them. The first one
@@ -19,6 +19,9 @@
 #'   entirely in it are used. A gene ID stands for the region around that gene.
 #' @param flank Number of genes on each side when `region` is a gene ID. The region
 #'   is widened, if needed, to include all tandem duplicates of the gene.
+#' @param max_gap Largest distance, in genes, between blocks that are joined into one
+#'   region. The default is that of MAX GAPS in MCScanX. Raise it to draw blocks
+#'   further apart as one track, with the genes between them. A block is never split.
 #'
 #' @return An object for [plot_synteny()]. It also holds `syn`, from which the genes
 #'   and ribbons are drawn, but printing it shows only the list of regions. For a
@@ -48,10 +51,11 @@
 #'   out = file.path(tempdir(), "example")
 #' )
 #' find_regions(syn, "spA_g012", flank = 4)
-find_regions <- function(syn, region, flank = 10) {
+find_regions <- function(syn, region, flank = 10, max_gap = 25) {
   stopifnot(
     "region must be a single region or gene ID" = is_string(region),
-    "flank must be a single whole number of genes, 0 or more" = is_count(flank)
+    "flank must be a single whole number of genes, 0 or more" = is_count(flank),
+    "max_gap must be a single whole number of genes, 0 or more" = is_count(max_gap)
   )
   focus <- NULL
   if (region %in% syn$genes$gene) {
@@ -69,7 +73,7 @@ find_regions <- function(syn, region, flank = 10) {
 
   place <- read_region(region)
   window <- genes_in(syn$genes, region)
-  partners <- partner_regions(window, syn, copies_of(syn$genes, focus))
+  partners <- partner_regions(window, syn, copies_of(syn$genes, focus), max_gap)
   if (nrow(partners) == 0) {
     warning("no region is collinear with ", region, call. = FALSE)
   }
@@ -165,8 +169,8 @@ genes_in <- function(genes, region) {
 }
 
 # MCScanX が 1 つの並びとした block は分けない。逆位などで並びが複数の block に切れても 1 つの領域として描けるよう、
-# 重なる block と、間隔が MAX_GAP 以内の block はまとめる
-partner_regions <- function(window, syn, focus) {
+# 重なる block と、間隔が max_gap 以内の block はまとめる
+partner_regions <- function(window, syn, focus, max_gap) {
   partners <- syn$links |>
     filter(gene1 %in% window$gene, !gene2 %in% window$gene) |>
     inner_join(syn$genes, by = c(gene2 = "gene")) |>
@@ -188,7 +192,7 @@ partner_regions <- function(window, syn, focus) {
     mutate(from = min(order), to = max(order), .by = c(chr, after, block)) |>
     arrange(chr, after, from) |>
     mutate(
-      cluster = cumsum(from - lag(cummax(to), default = first(from)) > MAX_GAP),
+      cluster = cumsum(from - lag(cummax(to), default = first(from)) > max_gap),
       .by = c(chr, after)
     ) |>
     summarise(
@@ -217,8 +221,6 @@ partner_regions <- function(window, syn, focus) {
       start
     )
 }
-
-MAX_GAP <- 25 # MCScanX の MAX GAPS の既定値
 
 # 2 つの領域が逆向きに並ぶか。領域に一部だけかかる大きな block や局所逆位に引きずられないよう、
 # 領域内の遺伝子の並びで決める（Kendall の順位相関の符号）。ペアが 1 つなどで決まらなければ、block の向きに従う

@@ -104,6 +104,7 @@ To choose regions, look at `n_genes`, the number of genes in region 1 that have 
 
 - `region` is a region such as `"spA_Chr1:10000-50000"`, or a gene ID, which stands for the region around that gene. Only genes that lie entirely in the region are used.
 - `flank` is the number of genes to include on each side of the gene. It is used only with a gene ID. The default is 10.
+- `max_gap` is the largest distance, in genes, between blocks that are listed as one region. The default is 25. Raise it if a region you want to draw as one track is listed in pieces.
 
 `plot_synteny()` draws regions from that list, one track each.
 
