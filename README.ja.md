@@ -89,7 +89,11 @@ found
 
 # 2. 描く領域を番号で選び、上から順に並べる
 p <- plot_synteny(found, show = c(2, 3), labels = c(spA = "Species a"))
-ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203, units = "mm")
+save_synteny(p, "synteny.pdf")
+
+# 3. 図に出ている遺伝子ペアを一覧にする
+pairs <- gene_pairs(found, show = c(2, 3))
+readr::write_tsv(pairs, "synteny_pairs.tsv")
 ```
 
 `find_regions()` は番号の付いた一覧を作ります。1番は指定した領域で、2番からは全ゲノムで見つかった collinear な領域が上位から順に並びます。領域の数は MCScanX の結果によって変わります。上の例では、`found` は次のように表示されます。
@@ -114,7 +118,9 @@ ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203,
 - `labels` には種名をゲノム名ごとに指定します。種名は斜体で表示されます。例: `c(Chr = "Arabidopsis thaliana")`
 - `shorten` には長い遺伝子 ID を短縮する関数を指定します。例: `shorten = \(id) sub("^rna-", "", id)`
 
-遺伝子名の間隔は、幅 330 mm の図に合わせてあります。高さは、トラックが2本なら 143 mm、3本以上なら 99 + 52 ×（トラック数 − 1）mm にしてください。1つのトラックに遺伝子名が収まるのは約68個までです。それより多いと警告が出て、名前が重なることがあります。既定のフォントは Helvetica Neue です。インストールされていない場合は、`font` で別のフォントを指定してください。
+`gene_pairs()` は、同じ領域の間にある collinear な遺伝子ペアを、位置、strand、MCScanX の block と一緒に一覧にします。論文の補足表などに使えます。
+
+`save_synteny()` は、図を幅 330 mm、トラック数に合った高さで保存します。遺伝子名の間隔はこの大きさに合わせてあります。`ggplot2::ggsave()` を使う場合は、幅を同じにし、高さをトラックが2本なら 143 mm、3本以上なら 99 + 52 ×（トラック数 − 1）mm にしてください。1つのトラックに遺伝子名が収まるのは約68個までです。それより多いと警告が出て、名前が重なることがあります。既定のフォントは Helvetica Neue です。インストールされていない場合は、`font` で別のフォントを指定してください。
 
 すべての引数と戻り値は、[関数リファレンス](docs/reference.ja.md)を参照してください。実際のゲノムデータでの例は[実行例](docs/example-pipeline.ja.md)にあります。
 

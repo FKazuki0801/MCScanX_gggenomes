@@ -2,8 +2,10 @@
 
 S3method(print,found_regions)
 export(find_regions)
+export(gene_pairs)
 export(parse_MCScanX)
 export(plot_synteny)
+export(save_synteny)
 import(dplyr)
 import(ggplot2)
 importFrom(polars,pl)

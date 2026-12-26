@@ -1,3 +1,8 @@
+# MCScanX.gggenomes 0.9.0
+
+- `gene_pairs()` is new. It lists the collinear gene pairs between the regions you choose, with positions, strands and MCScanX blocks, for example for a supplementary table.
+- `save_synteny()` is new. It saves a figure at the size that suits the number of tracks, and embeds the font in PDF files.
+
 # MCScanX.gggenomes 0.8.1
 
 - `parse_MCScanX()` again reads GFF3 and BED files with characters that are not UTF-8, and `.collinearity` files with lines of only spaces. Version 0.8.0 stopped with an error.

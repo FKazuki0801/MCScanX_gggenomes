@@ -89,7 +89,11 @@ found
 
 # 2. Draw the ones you choose by number, from top to bottom
 p <- plot_synteny(found, show = c(2, 3), labels = c(spA = "Species a"))
-ggplot2::ggsave("synteny.pdf", p, device = cairo_pdf, width = 330, height = 203, units = "mm")
+save_synteny(p, "synteny.pdf")
+
+# 3. List the gene pairs in the figure
+pairs <- gene_pairs(found, show = c(2, 3))
+readr::write_tsv(pairs, "synteny_pairs.tsv")
 ```
 
 `find_regions()` makes a numbered list: the region you give is number 1, followed by every region collinear with it in any genome, best first. How many there are depends on the MCScanX result. For the example, `found` prints:
@@ -114,7 +118,9 @@ To choose regions, look at `n_genes`, the number of genes in region 1 that have 
 - `labels` gives species names by genome name, which are drawn in italics, for example `c(Chr = "Arabidopsis thaliana")`.
 - `shorten` takes a function that shortens long gene IDs, for example `shorten = \(id) sub("^rna-", "", id)`.
 
-The gene names are spaced for a figure 330 mm wide. Use a height of 143 mm for two tracks, and 99 + 52 × (number of tracks − 1) mm for more. A track has room for the names of about 68 genes. With more, the names may overlap and you get a warning. The default font is Helvetica Neue; choose another with `font` if it is not installed.
+`gene_pairs()` lists the collinear gene pairs between the same regions, with their positions, strands and MCScanX blocks, for example for a supplementary table.
+
+`save_synteny()` saves the figure 330 mm wide, with a height that suits the number of tracks. The gene names are spaced for this size. If you use `ggplot2::ggsave()` instead, use the same width, and a height of 143 mm for two tracks or 99 + 52 × (number of tracks − 1) mm for more. A track has room for the names of about 68 genes. With more, the names may overlap and you get a warning. The default font is Helvetica Neue; choose another with `font` if it is not installed.
 
 See the [function reference](docs/reference.md) for all arguments and return values. For an example with real genomes, see the [*FLC* example](docs/example-pipeline.md).
 

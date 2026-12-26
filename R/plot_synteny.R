@@ -18,9 +18,8 @@
 #'   region with the focal gene, or to the top one if there is none. This alone
 #'   does not show an inversion.
 #'
-#' The gene names are spaced for a figure 330 mm wide. A good height is
-#' 99 mm + 44 mm for two tracks, and 99 mm + 52 mm per gap between tracks for
-#' more. Save with `ggsave(device = cairo_pdf)` to embed the font.
+#' The gene names are spaced for the size that [save_synteny()] gives the figure.
+#' [gene_pairs()] lists the gene pairs behind the ribbons.
 #'
 #' @param found Result of [find_regions()].
 #' @param show Numbers of the regions to draw, from top to bottom, as printed in
@@ -304,7 +303,7 @@ ARROW_SIZE <- 3 # 矢じりの長さ。gggenomes は半分にして描くので�
 TEXT_PT <- 10.5
 LABEL_PT <- 9.5
 LABEL_GAP <- 3.7 # mm between neighbouring gene names
-PANEL_MM <- 254 # width of the longest track in a figure 330 mm wide
+PANEL_MM <- 254 # width of the longest track in a figure FIGURE_MM wide
 
 # すべての遺伝子名を出すため、並び順を保ったまま gap 以上あけて横にずらす（元の位置からのずれの二乗和が最小になる配置）
 spread <- function(x, gap) {
@@ -323,7 +322,7 @@ bottom_space <- function(names_drawn) {
   # 数字の幅は文字の大きさの 0.556 倍（Helvetica）。2.5 mm は名前とスケールバーの間隔
   name_mm <- max(nchar(below)) * 0.556 * LABEL_PT / .pt + 2.5
   # 凡例などを除いたパネルの高さ
-  panel_mm <- (if (n_tracks == 2) 143 else 99 + 52 * (n_tracks - 1)) - 25
+  panel_mm <- figure_height(n_tracks) - 25
   name_mm <- min(name_mm, panel_mm / 2)
   # 名前は余白の上端から始まる。パネルの高さは、トラックの間隔の n_tracks + 0.32 + 余白 倍
   # （トラックの間が n_tracks - 1、上下の名前の位置までが 0.23 ずつ、上の余白が 0.86）
@@ -364,6 +363,7 @@ read_tracks <- function(
   # 列名と同じ flip にすると、下の flip2 が直前に作った列 flip から取られ、反転したトラックへのリボンがねじれる
   turned <- flipped_tracks(pairs, length(show), reference)
   list(
+    show = show,
     genes = mutate(shown, flip = turned[track]),
     pairs = mutate(pairs, flip = turned[track], flip2 = turned[track2])
   )

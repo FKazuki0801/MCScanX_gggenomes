@@ -60,10 +60,7 @@ short_id <- function(id) {
 species <- c(At = "Arabidopsis thaliana", Al = "Arabidopsis lyrata")
 
 p <- plot_synteny(found, show = 2, labels = species, shorten = short_id)
-ggplot2::ggsave(
-  "FLC_synteny.pdf", p,
-  device = cairo_pdf, width = 330, height = 143, units = "mm"
-)
+save_synteny(p, "FLC_synteny.pdf")
 ```
 
 This draws the figure at the top of this page. The red genes are *FLC* and its collinear partner in *A. lyrata* (`scaffold_601028.1`). If Helvetica Neue is not installed, give `plot_synteny()` another font, for example `font = "Arial"`.
@@ -74,10 +71,7 @@ Add regions 3 and 4 to compare all four.
 
 ```r
 p <- plot_synteny(found, show = c(2, 1, 3, 4), labels = species, shorten = short_id)
-ggplot2::ggsave(
-  "FLC_synteny_all.pdf", p,
-  device = cairo_pdf, width = 330, height = 255, units = "mm"
-)
+save_synteny(p, "FLC_synteny_all.pdf")
 ```
 
 ![Figure with four tracks, including the duplicated regions](images/FLC_synteny_all.svg)

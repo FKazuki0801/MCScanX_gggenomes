@@ -2,7 +2,7 @@
 
 [English](reference.md) | 日本語
 
-3つの関数を `parse_MCScanX()`、`find_regions()`、`plot_synteny()` の順に使用します。[README](../README.ja.md) に戻る。
+関数は `parse_MCScanX()`、`find_regions()`、`plot_synteny()` の順に使用します。その後、`save_synteny()` で図を保存し、`gene_pairs()` で図に出ている遺伝子ペアを一覧にします。[README](../README.ja.md) に戻る。
 
 ## parse_MCScanX()
 
@@ -142,4 +142,47 @@ plot_synteny(
 
 ### 戻り値
 
-`gggenomes`（兼 `ggplot2`）オブジェクトです。`gggenomes::add_feats()`、`geom_feat()`、`add_links()`、`geom_wiggle()` などの gggenomes のレイヤーや、`theme()` などの ggplot2 の関数をそのまま足して拡張でき、`ggsave()` で保存できます。各トラックは上から順に `seq_id = "1"`、`"2"`、… として登録されています（染色体や座標との対応は `gggenomes::pull_seqs(p)` で確認できます）。
+`gggenomes`（兼 `ggplot2`）オブジェクトです。`gggenomes::add_feats()`、`geom_feat()`、`add_links()`、`geom_wiggle()` などの gggenomes のレイヤーや、`theme()` などの ggplot2 の関数をそのまま足して拡張でき、[`save_synteny()`](#save_synteny) で保存できます。各トラックは上から順に `seq_id = "1"`、`"2"`、… として登録されています（染色体や座標との対応は `gggenomes::pull_seqs(p)` で確認できます）。
+
+## save_synteny()
+
+`plot_synteny()` の図を、適した大きさで保存します。幅は 330 mm、高さはトラックが2本なら 143 mm、3本以上なら 99 + 52 ×（トラック数 − 1）mm です。
+
+```r
+save_synteny(plot, file, height = NULL)
+```
+
+| 引数 | 意味 |
+|---|---|
+| `plot` | `plot_synteny()` で作った図。レイヤーを足した図も渡せます |
+| `file` | 書き出すファイル。例: `"synteny.pdf"`。形式は拡張子で決まります。同じ名前のファイルは上書きします |
+| `height` | 高さ（mm）。既定ではトラック数から決めます。タイトルなど、場所を取る要素を足したときに大きくします |
+
+PDF にはフォントを埋め込みます。PNG などの画像は 300 dpi です。戻り値は `file` で、画面には表示されません。
+
+## gene_pairs()
+
+`find_regions()` の一覧から選んだ領域の間にある、collinear な遺伝子ペアを一覧にします。`plot_synteny()` のリボンの元になるペアです。
+
+```r
+gene_pairs(found, show = seq_len(nrow(found$regions)))
+```
+
+| 引数 | 意味 |
+|---|---|
+| `found` | `find_regions()` の結果 |
+| `show` | 領域の番号。`plot_synteny()` と同じように指定します。1番は必ず含まれます |
+
+表には、選んだ領域の間のペアがすべて入ります。`adjacent_only = TRUE` でリボンを省いたペアも含みます。ある遺伝子が複数のタンデム重複と対応するとき、MCScanX は代表のペアを1つしか残しません。リボンは並び全体を覆いますが、表に載るのはその代表のペアだけです。
+
+### 戻り値
+
+ペアごとに1行の tibble です。領域と位置の順に並びます。遺伝子1は、`show` で先に書いた領域の遺伝子です。
+
+| 列 | 意味 |
+|---|---|
+| `region1`、`region2` | 2つの領域の、`find_regions()` の一覧での番号 |
+| `genome1`、`gene1`、`chr1`、`start1`、`end1`、`strand1` | 遺伝子1とその位置。向きが分からない場合、`strand1` は `NA` |
+| `genome2`、`gene2`、`chr2`、`start2`、`end2`、`strand2` | 遺伝子2についての同じ情報 |
+| `block` | MCScanX の block の番号。複数の block に現れるペアは、最大の block の番号 |
+| `orientation` | その block の MCScanX での向き。`plus` か `minus` |

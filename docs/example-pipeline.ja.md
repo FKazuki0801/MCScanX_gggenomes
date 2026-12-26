@@ -60,10 +60,7 @@ short_id <- function(id) {
 species <- c(At = "Arabidopsis thaliana", Al = "Arabidopsis lyrata")
 
 p <- plot_synteny(found, show = 2, labels = species, shorten = short_id)
-ggplot2::ggsave(
-  "FLC_synteny.pdf", p,
-  device = cairo_pdf, width = 330, height = 143, units = "mm"
-)
+save_synteny(p, "FLC_synteny.pdf")
 ```
 
 このページの最初の図ができます。赤い遺伝子が *FLC* と、*A. lyrata* での collinear な相手（`scaffold_601028.1`）です。Helvetica Neue がない環境では、`plot_synteny()` に `font = "Arial"` のように別のフォントを指定してください。
@@ -74,10 +71,7 @@ ggplot2::ggsave(
 
 ```r
 p <- plot_synteny(found, show = c(2, 1, 3, 4), labels = species, shorten = short_id)
-ggplot2::ggsave(
-  "FLC_synteny_all.pdf", p,
-  device = cairo_pdf, width = 330, height = 255, units = "mm"
-)
+save_synteny(p, "FLC_synteny_all.pdf")
 ```
 
 ![重複した領域も加えた4トラックの図](images/FLC_synteny_all.svg)

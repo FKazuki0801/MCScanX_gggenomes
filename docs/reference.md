@@ -2,7 +2,7 @@
 
 English | [日本語](reference.ja.md)
 
-The three functions are used in this order: `parse_MCScanX()`, `find_regions()`, `plot_synteny()`. Back to the [README](../README.md).
+The functions are used in this order: `parse_MCScanX()`, `find_regions()`, `plot_synteny()`. Then `save_synteny()` saves the figure, and `gene_pairs()` lists the gene pairs in it. Back to the [README](../README.md).
 
 ## parse_MCScanX()
 
@@ -142,4 +142,47 @@ Genes with a known strand are drawn as arrows that point in the direction of tra
 
 ### Return value
 
-A `gggenomes` (and `ggplot2`) object. You can extend it with gggenomes layers (such as `gggenomes::add_feats()`, `geom_feat()`, `add_links()`, and `geom_wiggle()`) as well as `theme()` and other ggplot2 functions, and save it with `ggsave()`. Tracks are indexed from top to bottom as `seq_id = "1"`, `"2"`, … (`gggenomes::pull_seqs(p)` shows the mapping to chromosomes and coordinates).
+A `gggenomes` (and `ggplot2`) object. You can extend it with gggenomes layers (such as `gggenomes::add_feats()`, `geom_feat()`, `add_links()`, and `geom_wiggle()`) as well as `theme()` and other ggplot2 functions, and save it with [`save_synteny()`](#save_synteny). Tracks are indexed from top to bottom as `seq_id = "1"`, `"2"`, … (`gggenomes::pull_seqs(p)` shows the mapping to chromosomes and coordinates).
+
+## save_synteny()
+
+Saves a figure of `plot_synteny()` at the size it is made for: 330 mm wide, and 143 mm high for two tracks or 99 + 52 × (number of tracks − 1) mm for more.
+
+```r
+save_synteny(plot, file, height = NULL)
+```
+
+| Argument | Meaning |
+|---|---|
+| `plot` | Figure made by `plot_synteny()`, with or without added layers |
+| `file` | File to write, for example `"synteny.pdf"`. The extension sets the format. An existing file is replaced |
+| `height` | Height in mm. By default it is set from the number of tracks. Raise it if you added a title or other elements that need space |
+
+The font is embedded in PDF files. Bitmaps such as PNG have 300 dpi. The function returns `file`, invisibly.
+
+## gene_pairs()
+
+Lists the collinear gene pairs between regions listed by `find_regions()`. These are the pairs behind the ribbons of `plot_synteny()`.
+
+```r
+gene_pairs(found, show = seq_len(nrow(found$regions)))
+```
+
+| Argument | Meaning |
+|---|---|
+| `found` | Result of `find_regions()` |
+| `show` | Numbers of the regions, as in `plot_synteny()`. Region 1 is always included |
+
+The table has every pair between the regions, also those whose ribbons are left out with `adjacent_only = TRUE`. When a gene matches several tandem duplicates, MCScanX keeps only one representative pair. Only that pair is listed, although the ribbon covers the whole array.
+
+### Return value
+
+A tibble with one row per pair, sorted by region and position. Gene 1 is in the region that comes first in `show`.
+
+| Column | Meaning |
+|---|---|
+| `region1`, `region2` | Numbers of the two regions in the list of `find_regions()` |
+| `genome1`, `gene1`, `chr1`, `start1`, `end1`, `strand1` | Gene 1 and its position. The strand is `NA` if unknown |
+| `genome2`, `gene2`, `chr2`, `start2`, `end2`, `strand2` | The same for gene 2 |
+| `block` | Number of the MCScanX block. For a pair found in several blocks, the largest |
+| `orientation` | Orientation of that block in MCScanX, `plus` or `minus` |

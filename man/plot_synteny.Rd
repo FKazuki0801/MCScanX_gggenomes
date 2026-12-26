@@ -76,9 +76,8 @@ region with the focal gene, or to the top one if there is none. This alone
 does not show an inversion.
 }
 
-The gene names are spaced for a figure 330 mm wide. A good height is
-99 mm + 44 mm for two tracks, and 99 mm + 52 mm per gap between tracks for
-more. Save with \code{ggsave(device = cairo_pdf)} to embed the font.
+The gene names are spaced for the size that \code{\link[=save_synteny]{save_synteny()}} gives the figure.
+\code{\link[=gene_pairs]{gene_pairs()}} lists the gene pairs behind the ribbons.
 }
 \examples{
 dir <- system.file("extdata", package = "MCScanX.gggenomes")
