@@ -1,0 +1,53 @@
+# Based on https://github.com/r-lib/actions/tree/v2/examples (check-standard.yaml)
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+name: R-CMD-check
+
+permissions:
+  contents: read
+
+jobs:
+  R-CMD-check:
+    runs-on: ${{ matrix.config.os }}
+
+    name: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
+
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - {os: macos-latest, r: 'release', multiverse: 'https://community.r-multiverse.org'}
+          - {os: windows-latest, r: 'release', multiverse: 'https://community.r-multiverse.org'}
+          # The Linux binary of polars has its own URL for each Ubuntu and R version.
+          # Without it, polars is built from source, which needs Rust. Change all three together.
+          - {os: ubuntu-26.04, r: '4.6', multiverse: 'https://community.r-multiverse.org/bin/linux/resolute/4.6'}
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+      # Check with the current versions, as users install them, not with those in renv.lock
+      RENV_CONFIG_AUTOLOADER_ENABLED: 'FALSE'
+
+    steps:
+      - uses: actions/checkout@v6
+
+      # R on macOS needs XQuartz to load Cairo, which save_synteny() uses to write PDF files
+      - if: runner.os == 'macOS'
+        run: brew install --cask xquartz
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.config.r }}
+          extra-repositories: ${{ matrix.config.multiverse }}
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck
+          needs: check
+
+      - uses: r-lib/actions/check-r-package@v2
