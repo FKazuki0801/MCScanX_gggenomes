@@ -27,12 +27,12 @@ The repository is called `MCScanX_gggenomes`, but the package is loaded as `MCSc
 
 ### Fixed versions
 
-The command above installs the latest version of this package. To install a certain version, add its tag, for example `pak::pak("FKazuki0801/MCScanX_gggenomes@v0.9.1")`. The packages it depends on may still be newer than the ones used to develop it.
+The command above installs the latest version of this package. To install a certain version, add its tag, for example `pak::pak("FKazuki0801/MCScanX_gggenomes@v0.10.0")`. The packages it depends on may still be newer than the ones used to develop it.
 
 To fix their versions as well, for example for a paper, use `renv.lock`, which records them. Clone the tag in a terminal:
 
 ```sh
-git clone --branch v0.9.1 https://github.com/FKazuki0801/MCScanX_gggenomes.git
+git clone --branch v0.10.0 https://github.com/FKazuki0801/MCScanX_gggenomes.git
 ```
 
 Then start R in the `MCScanX_gggenomes` folder and run:

@@ -27,12 +27,12 @@ pak::pak("FKazuki0801/MCScanX_gggenomes")
 
 ### バージョンの固定
 
-上のコマンドでは、このパッケージの最新バージョンが入ります。特定のバージョンをインストールするには、`pak::pak("FKazuki0801/MCScanX_gggenomes@v0.9.1")` のようにタグを付けます。この場合も、依存パッケージには開発に使用したものより新しいバージョンが入ることがあります。
+上のコマンドでは、このパッケージの最新バージョンが入ります。特定のバージョンをインストールするには、`pak::pak("FKazuki0801/MCScanX_gggenomes@v0.10.0")` のようにタグを付けます。この場合も、依存パッケージには開発に使用したものより新しいバージョンが入ることがあります。
 
 論文などのために依存パッケージのバージョンも固定するには、バージョンを記録した `renv.lock` を使用します。ターミナルで、タグを指定してリポジトリを clone します。
 
 ```sh
-git clone --branch v0.9.1 https://github.com/FKazuki0801/MCScanX_gggenomes.git
+git clone --branch v0.10.0 https://github.com/FKazuki0801/MCScanX_gggenomes.git
 ```
 
 次に、`MCScanX_gggenomes` フォルダで R を起動し、次のコードを実行します。
