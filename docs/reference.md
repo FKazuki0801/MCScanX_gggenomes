@@ -2,7 +2,7 @@
 
 English | [日本語](reference.ja.md)
 
-The functions are used in this order: `parse_MCScanX()`, `find_regions()`, `plot_synteny()`. Then `save_synteny()` saves the figure, and `gene_pairs()` lists the gene pairs in it. Back to the [README](../README.md).
+The functions are used in this order: `parse_MCScanX()`, `find_regions()`, `plot_synteny()`. Then `save_synteny()` saves the figure, and `gene_pairs()` and `region_genes()` list the gene pairs and the genes in it. Back to the [README](../README.md).
 
 ## parse_MCScanX()
 
@@ -85,7 +85,7 @@ find_regions(syn, region, flank = 10, max_gap = 25)
 | `flank` | Number of genes to include on each side of the gene. Used only when `region` is a gene ID. The region is widened, if needed, to include all tandem duplicates of the gene |
 | `max_gap` | Largest distance, in genes, between blocks that are joined into one region. The default is that of MAX GAPS in MCScanX. Raise it to draw blocks further apart as one track, with the genes between them |
 
-A listed region covers the partners of the genes in the region you give, not whole MCScanX blocks. Partners in the same block are in one region, except when they lie on both sides of the region you give: then there is one region on each side. Different blocks are joined if they overlap or lie within `max_gap` genes of each other, because an inversion, for example, breaks one stretch into several blocks.
+A listed region covers the partners of the genes in the region you give, with all their tandem duplicates, not whole MCScanX blocks. Partners in the same block are in one region, except when they lie on both sides of the region you give: then there is one region on each side. Different blocks are joined if they overlap or lie within `max_gap` genes of each other, because an inversion, for example, breaks one stretch into several blocks.
 
 If no region is collinear with it, you get a warning and only the region you gave is listed.
 
@@ -128,7 +128,7 @@ plot_synteny(
 | `found` | Result of `find_regions()` |
 | `show` | Numbers of the regions to draw, from top to bottom, for example `c(2, 3)`. By default all of them are drawn. Region 1, the one you gave, is always drawn at the top, unless you include 1 to put it elsewhere, as in `c(2, 1, 3)` |
 | `focus` | ID of the gene to highlight together with its tandem duplicates and partners. By default the gene you gave to `find_regions()`. `NULL` highlights none |
-| `labels` | Species names by genome, drawn in italics, for example `c(spA = "Species a")`. Other genomes keep their own name |
+| `labels` | Species names by genome, drawn in italics, for example `c(spA = "Species a")`. Other genomes keep their own name. A name that is not a genome in the data gives a warning |
 | `shorten` | Function that shortens gene IDs in the figure. IDs that would become the same within a genome are kept in full |
 | `colours` | Colours of collinear genes, genes without a partner, and the focal gene with its partners, in this order |
 | `ribbon_colour` | Colour of the ribbons |
@@ -186,3 +186,31 @@ A tibble with one row per pair, sorted by region and position. Gene 1 is in the 
 | `genome2`, `gene2`, `chr2`, `start2`, `end2`, `strand2` | The same for gene 2 |
 | `block` | Number of the MCScanX block. For a pair found in several blocks, the largest |
 | `orientation` | Orientation of that block in MCScanX, `plus` or `minus` |
+
+## region_genes()
+
+Lists every gene in regions listed by `find_regions()`, also those without a collinear partner, and adds their annotation from eggNOG-mapper, from a table of your own, or from both.
+
+```r
+region_genes(found, show = seq_len(nrow(found$regions)), eggnog = NULL, annotation = NULL)
+```
+
+| Argument | Meaning |
+|---|---|
+| `found` | Result of `find_regions()` |
+| `show` | Numbers of the regions, as in `plot_synteny()`. Region 1 is always included |
+| `eggnog` | Optional paths of `.emapper.annotations` files from eggNOG-mapper, which may be gzipped, for example one for each genome. The protein IDs must be the same as the gene IDs in `<prefix>.gff` |
+| `annotation` | Optional data frame with annotation of your own: the gene IDs, as in `<prefix>.gff`, in a column called `gene`, one row per gene, and any other columns |
+
+If a gene in the regions has more than one row in `annotation`, for example one for each InterProScan domain, the function stops with an error. Combine the rows of each gene first. If no gene in the regions is found in `eggnog` or in `annotation`, a warning is given, because the IDs probably differ.
+
+### Return value
+
+A tibble with one row per gene, in the order of `show` and then by position. A gene that lies in two of the regions is listed in both.
+
+| Column | Meaning |
+|---|---|
+| `region` | Number of the region in the list of `find_regions()` |
+| `genome`, `gene`, `chr`, `start`, `end`, `strand` | The gene and its position. The strand is `NA` if unknown |
+| Columns of `eggnog` | All columns of the files except the query, as text. `NA` where eggNOG-mapper wrote `-`, and for genes that are not in the files. The columns depend on the version of eggNOG-mapper: version 2 writes a `Description`, but version 3.0.0-beta6 does not |
+| Columns of `annotation` | All other columns of the data frame. `NA` for genes that are not in it. Columns whose name is already taken get the suffix `_annotation` |

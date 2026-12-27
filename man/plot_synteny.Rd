@@ -29,7 +29,8 @@ partners. By default the gene given to \code{\link[=find_regions]{find_regions()
 none.}
 
 \item{labels}{Species names by genome, drawn in italics, e.g.
-\code{c(spA = "Species a")}. Other genomes keep their own name, upright.}
+\code{c(spA = "Species a")}. Other genomes keep their own name, upright. A name that is
+not a genome in the data gives a warning.}
 
 \item{shorten}{Function that shortens gene IDs for display. IDs that would
 become the same within a genome are kept in full.}

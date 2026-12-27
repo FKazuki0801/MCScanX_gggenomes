@@ -40,6 +40,19 @@ test_that("colours and labels of the wrong form are errors", {
   )
 })
 
+test_that("labels for genomes that do not exist give a warning", {
+  found <- find_regions(parse_example(), "spA_g012", flank = 4)
+  # ゲノム名は、genome を指定していないので染色体名と同じ
+  expect_warning(
+    plot_synteny(found, labels = c(spA_Chr1 = "Species a", spA = "Species a"), font = "sans"),
+    'no such genome in labels: "spA"',
+    fixed = TRUE
+  )
+  # 図に出ていないゲノムの名前があってもよい
+  labels <- c(spA_Chr1 = "Species a", spB_Chr1 = "Species b", spC_Chr1 = "Species c")
+  expect_no_warning(plot_synteny(found, show = 1:2, labels = labels, font = "sans"))
+})
+
 test_that("the legend names the focal gene as the figure does", {
   found <- find_regions(parse_example(), "spA_g012", flank = 4)
   # spA_g011 と spA_g012 の短縮名が重なるので、どちらも元の ID で表示される

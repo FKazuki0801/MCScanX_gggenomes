@@ -119,7 +119,8 @@ read_genes <- function(path, genome = NULL) {
   extracted <- extract_genome(genes$chr, genome)
   genes |>
     mutate(genome = extracted) |>
-    arrange(genome, chr, start, end) |>
+    # 開始位置が同じ遺伝子は、MCScanX と同じ ID 順にする。順位がずれると、隣どうしのタンデム重複を見落とす
+    arrange(genome, chr, start, gene) |>
     mutate(order = row_number(), .by = chr) |>
     select("genome", "chr", "order", "gene", "start", "end")
 }

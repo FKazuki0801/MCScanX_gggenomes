@@ -25,6 +25,25 @@ pak::pak("FKazuki0801/MCScanX_gggenomes")
 
 The repository is called `MCScanX_gggenomes`, but the package is loaded as `MCScanX.gggenomes`, because R package names cannot contain an underscore.
 
+### Fixed versions
+
+The command above installs the latest version of this package. To install a certain version, add its tag, for example `pak::pak("FKazuki0801/MCScanX_gggenomes@v0.9.1")`. The packages it depends on may still be newer than the ones used to develop it.
+
+To fix their versions as well, for example for a paper, use `renv.lock`, which records them. Clone the tag in a terminal:
+
+```sh
+git clone --branch v0.9.1 https://github.com/FKazuki0801/MCScanX_gggenomes.git
+```
+
+Then start R in the `MCScanX_gggenomes` folder and run:
+
+```r
+renv::restore()
+renv::install(".")
+```
+
+[renv](https://rstudio.github.io/renv/) installs itself when R starts in this folder. The fixed versions are used only by R sessions started there, so run your analysis in this folder, too. Use the R version recorded in `renv.lock` if you can. The R-multiverse repository above offers only the latest version of polars. After an update, the recorded version may have to be built from source, which needs Rust.
+
 ## Input
 
 Put these files in one folder, all with the same prefix. For the prefix `MCScanX`, `parse_MCScanX("MCScanX")` reads:
@@ -94,6 +113,11 @@ save_synteny(p, "synteny.pdf")
 # 3. List the gene pairs in the figure
 pairs <- gene_pairs(found, show = c(2, 3))
 readr::write_tsv(pairs, "synteny_pairs.tsv")
+
+# 4. List all genes in the figure, with their annotation
+eggnog <- file.path(dir, "example.emapper.annotations")
+genes <- region_genes(found, show = c(2, 3), eggnog = eggnog)
+readr::write_tsv(genes, "synteny_genes.tsv")
 ```
 
 `find_regions()` makes a numbered list: the region you give is number 1, followed by every region collinear with it in any genome, best first. How many there are depends on the MCScanX result. For the example, `found` prints:
@@ -119,6 +143,10 @@ To choose regions, look at `n_genes`, the number of genes in region 1 that have 
 - `shorten` takes a function that shortens long gene IDs, for example `shorten = \(id) sub("^rna-", "", id)`.
 
 `gene_pairs()` lists the collinear gene pairs between the same regions, with their positions, strands and MCScanX blocks, for example for a supplementary table.
+
+`region_genes()` lists every gene in these regions, also those without a collinear partner. Give the `.emapper.annotations` files of [eggNOG-mapper](https://github.com/eggnogdb/eggnog-mapper) to `eggnog` to add their columns, such as `Preferred_name`, `GOs` and `PFAMs`. The protein IDs must be the same as the gene IDs in the MCScanX input.
+
+To add annotation of your own, give `annotation` a data frame with the gene IDs in a column called `gene`, one row per gene, for example `annotation = readr::read_tsv("my_annotation.tsv")`. You can use `eggnog` and `annotation` together.
 
 `save_synteny()` saves the figure 330 mm wide, with a height that suits the number of tracks. The gene names are spaced for this size. If you use `ggplot2::ggsave()` instead, use the same width, and a height of 143 mm for two tracks or 99 + 52 × (number of tracks − 1) mm for more. A track has room for the names of about 68 genes. With more, the names may overlap and you get a warning. The default font is Helvetica Neue; choose another with `font` if it is not installed.
 

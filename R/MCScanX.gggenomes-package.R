@@ -8,7 +8,8 @@
 
 # dplyr / ggplot2 の列名を R CMD check が未定義の変数と数えないようにする
 utils::globalVariables(c(
-  "after", "array", "array_end", "array_end2", "array_start", "array_start2",
+  "after", "array", "array_end", "array_end2", "array_from", "array_start",
+  "array_start2", "array_to",
   "block", "block_pairs", "blocks", "chr", "chr1", "chr2", "chr_prefix",
   "cluster", "copy", "digits", "end", "end1", "end2", "flip", "flip2", "focal1",
   "focal2", "from", "gene", "gene1", "gene2", "genome", "genome1", "genome2",

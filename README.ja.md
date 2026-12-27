@@ -25,6 +25,25 @@ pak::pak("FKazuki0801/MCScanX_gggenomes")
 
 リポジトリ名は `MCScanX_gggenomes` ですが、R のパッケージ名にはアンダースコアを使えないため、パッケージは `MCScanX.gggenomes` という名前で読み込みます。
 
+### バージョンの固定
+
+上のコマンドでは、このパッケージの最新バージョンが入ります。特定のバージョンをインストールするには、`pak::pak("FKazuki0801/MCScanX_gggenomes@v0.9.1")` のようにタグを付けます。この場合も、依存パッケージには開発に使用したものより新しいバージョンが入ることがあります。
+
+論文などのために依存パッケージのバージョンも固定するには、バージョンを記録した `renv.lock` を使用します。ターミナルで、タグを指定してリポジトリを clone します。
+
+```sh
+git clone --branch v0.9.1 https://github.com/FKazuki0801/MCScanX_gggenomes.git
+```
+
+次に、`MCScanX_gggenomes` フォルダで R を起動し、次のコードを実行します。
+
+```r
+renv::restore()
+renv::install(".")
+```
+
+[renv](https://rstudio.github.io/renv/) はこのフォルダで R を起動すると自動でインストールされます。固定したバージョンが使われるのはこのフォルダで起動した R だけなので、解析もこのフォルダで実行してください。R 自体もできれば `renv.lock` に記録されたバージョンを使用してください。上の R-multiverse のリポジトリには polars の最新バージョンしかありません。polars が更新されると、記録されたバージョンをソースからビルドしなければならない場合があります。ビルドには Rust が必要です。
+
 ## 入力
 
 次のファイルを、接頭辞をそろえて1つのフォルダに置きます。接頭辞が `MCScanX` のとき、`parse_MCScanX("MCScanX")` は次のファイルを読み込みます。
@@ -94,6 +113,11 @@ save_synteny(p, "synteny.pdf")
 # 3. 図に出ている遺伝子ペアを一覧にする
 pairs <- gene_pairs(found, show = c(2, 3))
 readr::write_tsv(pairs, "synteny_pairs.tsv")
+
+# 4. 図に出ているすべての遺伝子を、アノテーションと一緒に一覧にする
+eggnog <- file.path(dir, "example.emapper.annotations")
+genes <- region_genes(found, show = c(2, 3), eggnog = eggnog)
+readr::write_tsv(genes, "synteny_genes.tsv")
 ```
 
 `find_regions()` は番号の付いた一覧を作ります。1番は指定した領域で、2番からは全ゲノムで見つかった collinear な領域が上位から順に並びます。領域の数は MCScanX の結果によって変わります。上の例では、`found` は次のように表示されます。
@@ -119,6 +143,10 @@ readr::write_tsv(pairs, "synteny_pairs.tsv")
 - `shorten` には長い遺伝子 ID を短縮する関数を指定します。例: `shorten = \(id) sub("^rna-", "", id)`
 
 `gene_pairs()` は、同じ領域の間にある collinear な遺伝子ペアを、位置、strand、MCScanX の block と一緒に一覧にします。論文の補足表などに使えます。
+
+`region_genes()` は、同じ領域にあるすべての遺伝子を一覧にします。collinear な相手のない遺伝子も含みます。`eggnog` に [eggNOG-mapper](https://github.com/eggnogdb/eggnog-mapper) の `.emapper.annotations` ファイルを指定すると、`Preferred_name`、`GOs`、`PFAMs` などの列が一覧に加わります。タンパク質の ID は MCScanX の入力にある遺伝子 ID と同じにしてください。
+
+独自のアノテーションを加えるには、遺伝子 ID を `gene` という列に入れたデータフレームを `annotation` に指定します。1つの遺伝子は1行にまとめてください。例: `annotation = readr::read_tsv("my_annotation.tsv")`。`eggnog` と `annotation` は同時に指定できます。
 
 `save_synteny()` は、図を幅 330 mm、トラック数に合った高さで保存します。遺伝子名の間隔はこの大きさに合わせてあります。`ggplot2::ggsave()` を使う場合は、幅を同じにし、高さをトラックが2本なら 143 mm、3本以上なら 99 + 52 ×（トラック数 − 1）mm にしてください。1つのトラックに遺伝子名が収まるのは約68個までです。それより多いと警告が出て、名前が重なることがあります。既定のフォントは Helvetica Neue です。インストールされていない場合は、`font` で別のフォントを指定してください。
 

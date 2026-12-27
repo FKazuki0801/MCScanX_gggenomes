@@ -1,6 +1,6 @@
 Package: MCScanX.gggenomes
 Title: Draw Microsynteny from 'MCScanX' Results with 'gggenomes'
-Version: 0.9.1
+Version: 0.10.0
 Author: Kazuki Fukushima
 Maintainer: Kazuki Fukushima <146996382+FKazuki0801@users.noreply.github.com>
 Description: Finds the regions that are collinear with a focal gene or region in
@@ -20,7 +20,7 @@ Imports:
     polars (>= 2.2.0),
     readr,
     stats,
-    stringr,
+    stringr (>= 1.5.0),
     tibble
 Suggests:
     testthat (>= 3.0.0),

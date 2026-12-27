@@ -29,7 +29,8 @@
 #'   partners. By default the gene given to [find_regions()]; `NULL` highlights
 #'   none.
 #' @param labels Species names by genome, drawn in italics, e.g.
-#'   `c(spA = "Species a")`. Other genomes keep their own name, upright.
+#'   `c(spA = "Species a")`. Other genomes keep their own name, upright. A name that is
+#'   not a genome in the data gives a warning.
 #' @param shorten Function that shortens gene IDs for display. IDs that would
 #'   become the same within a genome are kept in full.
 #' @param colours Three colours: collinear genes, genes without a partner, and
@@ -86,6 +87,16 @@ plot_synteny <- function(
   shown <- tracks$genes
   pairs <- tracks$pairs
   warn_overlaps(shown)
+  unknown <- setdiff(names(labels), found$syn$genes$genome)
+  if (length(unknown) > 0) {
+    warning(
+      "no such genome in labels: ",
+      str_flatten_comma(str_c('"', unknown, '"')),
+      "; the genomes shown are ",
+      str_flatten_comma(str_c('"', unique(shown$genome), '"')),
+      call. = FALSE
+    )
+  }
   if (!is.null(focus) && !focus %in% shown$gene) {
     warning("the focal gene is not in the regions shown: ", focus, call. = FALSE)
   }

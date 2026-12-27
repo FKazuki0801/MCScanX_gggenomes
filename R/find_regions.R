@@ -4,11 +4,11 @@
 #' groups them into regions. The result is a numbered list of regions, from which
 #' [plot_synteny()] draws those you choose.
 #'
-#' A region covers the partners of the genes in the given region, not whole MCScanX
-#' blocks. Partners in the same block are in one region, except when they lie on
-#' both sides of the given region: then there is one region on each side. Blocks
-#' that overlap or lie within `max_gap` genes of each other are joined, because an
-#' inversion, for example, breaks one stretch into several blocks.
+#' A region covers the partners of the genes in the given region, with all their tandem
+#' duplicates, not whole MCScanX blocks. Partners in the same block are in one region,
+#' except when they lie on both sides of the given region: then there is one region on
+#' each side. Blocks that overlap or lie within `max_gap` genes of each other are joined,
+#' because an inversion, for example, breaks one stretch into several blocks.
 #'
 #' Regions are ranked by the number of genes with a partner in them. The first one
 #' is not necessarily orthologous: blocks left by old whole-genome duplications
@@ -186,11 +186,35 @@ partner_regions <- function(window, syn, focus, max_gap) {
       blocks = character()
     ))
   }
+  # 同じ染色体の重複領域が指定した領域の前後にあるとき、指定した領域をまたいで 1 つにまとめない
+  mark_after <- function(genes) {
+    mutate(genes, after = chr == window$chr[1] & order > max(window$order))
+  }
+  # ペアはタンデム重複の代表にしか残らないので、相手の領域の端でコピーが欠けて数を見誤らないよう、並び全体を含める。
+  # 指定した領域の中のコピーは、そちらのトラックに描くので除く
+  arrays <- syn$genes |>
+    filter(!is.na(array), array %in% partners$array, !gene %in% window$gene) |>
+    mark_after() |>
+    summarise(
+      array_from = min_or_na(order),
+      array_to = max_or_na(order),
+      array_start = min_or_na(start),
+      array_end = max_or_na(end),
+      .by = c(array, after)
+    )
   partners |>
     arrange(chr, order) |>
-    # 同じ染色体の重複領域が指定した領域の前後にあるとき、指定した領域をまたいで 1 つにまとめない
-    mutate(after = chr == window$chr[1] & order > max(window$order)) |>
-    mutate(from = min(order), to = max(order), .by = c(chr, after, block)) |>
+    mark_after() |>
+    left_join(arrays, by = c("array", "after")) |>
+    mutate(
+      start = coalesce(array_start, start),
+      end = coalesce(array_end, end)
+    ) |>
+    mutate(
+      from = min(coalesce(array_from, order)),
+      to = max(coalesce(array_to, order)),
+      .by = c(chr, after, block)
+    ) |>
     arrange(chr, after, from) |>
     mutate(
       cluster = cumsum(from - lag(cummax(to), default = first(from)) > max_gap),

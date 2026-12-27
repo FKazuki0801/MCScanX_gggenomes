@@ -1,3 +1,11 @@
+# MCScanX.gggenomes 0.10.0
+
+- `region_genes()` is new. It lists all genes in the regions you choose, with positions and strands, and adds their annotation from the `.emapper.annotations` files of eggNOG-mapper, from a data frame of your own, or from both.
+- `find_regions()` widens a region, if needed, to include all tandem duplicates of the partner genes in it. Before, duplicates at the ends of a region could be missing from the figure, because MCScanX keeps only one representative pair. The distance for `max_gap` is now measured from the ends of the tandem arrays.
+- `parse_MCScanX()` orders genes that start at the same position by ID, as MCScanX does. Before, tandem duplicates among them could be missed.
+- `plot_synteny()` gives a warning if `labels` has a name that is not a genome in the data.
+- The README explains how to install fixed versions of this package and the packages it depends on.
+
 # MCScanX.gggenomes 0.9.1
 
 - `save_synteny()` stops with an error if R cannot load Cairo, which PDF files need. Before, it only gave a warning, wrote nothing, and left an older file of the same name in place.

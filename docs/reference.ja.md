@@ -2,7 +2,7 @@
 
 [English](reference.md) | 日本語
 
-関数は `parse_MCScanX()`、`find_regions()`、`plot_synteny()` の順に使用します。その後、`save_synteny()` で図を保存し、`gene_pairs()` で図に出ている遺伝子ペアを一覧にします。[README](../README.ja.md) に戻る。
+関数は `parse_MCScanX()`、`find_regions()`、`plot_synteny()` の順に使用します。その後、`save_synteny()` で図を保存し、`gene_pairs()` で図に出ている遺伝子ペアを、`region_genes()` で図に出ている遺伝子を一覧にします。[README](../README.ja.md) に戻る。
 
 ## parse_MCScanX()
 
@@ -85,7 +85,7 @@ find_regions(syn, region, flank = 10, max_gap = 25)
 | `flank` | 遺伝子の両側に含める遺伝子の数。`region` に遺伝子 ID を指定したときだけ使います。その遺伝子のタンデム重複が範囲の外に出る場合は、すべて含むように領域を広げます |
 | `max_gap` | 1つの領域にまとめる block どうしの間隔の上限（遺伝子の数）。既定値は MCScanX の MAX GAPS と同じです。大きくすると、離れた block も、間の遺伝子を含む1本のトラックとして描画できます |
 
-一覧に載る領域は MCScanX の block 全体ではなく、指定した領域にある遺伝子の相手だけを含みます。同じ block にある相手は1つの領域にまとめます。ただし、相手が指定した領域の両側にあるときは、片側ずつ2つの領域に分けます。逆位などがあると、1つの並びが複数の block に分かれることがあります。そのため、重なる block や、間隔が `max_gap` 以内の block も1つの領域にまとめます。
+一覧に載る領域は MCScanX の block 全体ではなく、指定した領域にある遺伝子の相手と、そのタンデム重複をすべて含む範囲です。同じ block にある相手は1つの領域にまとめます。ただし、相手が指定した領域の両側にあるときは、片側ずつ2つの領域に分けます。逆位などがあると、1つの並びが複数の block に分かれることがあります。そのため、重なる block や、間隔が `max_gap` 以内の block も1つの領域にまとめます。
 
 collinear な領域が見つからない場合は警告が出て、一覧は指定した領域だけになります。
 
@@ -128,7 +128,7 @@ plot_synteny(
 | `found` | `find_regions()` の結果 |
 | `show` | 描画する領域の番号。上から下の順に並べます。例: `c(2, 3)`。既定ではすべての領域を描画します。指定した領域（1番）は、書かなくても必ず一番上に描画します。位置を変えたいときは `c(2, 1, 3)` のように1を含めます |
 | `focus` | 強調する遺伝子の ID。そのタンデム重複と相手の遺伝子も一緒に強調します。既定では `find_regions()` に指定した遺伝子です。`NULL` にすると、どの遺伝子も強調しません |
-| `labels` | ゲノムごとの種名。斜体で表示されます。例: `c(spA = "Species a")`。指定のないゲノムは、元の名前のまま表示されます |
+| `labels` | ゲノムごとの種名。斜体で表示されます。例: `c(spA = "Species a")`。指定のないゲノムは、元の名前のまま表示されます。データにないゲノム名を指定すると、警告が出ます |
 | `shorten` | 図に表示する遺伝子 ID を短縮する関数。同じゲノムの中で短縮後の名前が重なる ID は、短縮せずに表示されます |
 | `colours` | collinear な遺伝子、相手のない遺伝子、注目遺伝子とその相手の色（この順） |
 | `ribbon_colour` | リボンの色 |
@@ -186,3 +186,31 @@ gene_pairs(found, show = seq_len(nrow(found$regions)))
 | `genome2`、`gene2`、`chr2`、`start2`、`end2`、`strand2` | 遺伝子2についての同じ情報 |
 | `block` | MCScanX の block の番号。複数の block に現れるペアは、最大の block の番号 |
 | `orientation` | その block の MCScanX での向き。`plus` か `minus` |
+
+## region_genes()
+
+`find_regions()` の一覧から選んだ領域にあるすべての遺伝子を一覧にし、eggNOG-mapper の結果や独自の表からアノテーションを付けます。collinear な相手のない遺伝子も含みます。
+
+```r
+region_genes(found, show = seq_len(nrow(found$regions)), eggnog = NULL, annotation = NULL)
+```
+
+| 引数 | 意味 |
+|---|---|
+| `found` | `find_regions()` の結果 |
+| `show` | 領域の番号。`plot_synteny()` と同じように指定します。1番は必ず含まれます |
+| `eggnog` | eggNOG-mapper の `.emapper.annotations` ファイルのパス（省略可）。gzip で圧縮したものも、ゲノムごとに分かれた複数のファイルも指定できます。タンパク質の ID は `<prefix>.gff` の遺伝子 ID と同じにしてください |
+| `annotation` | 独自のアノテーションのデータフレーム（省略可）。`<prefix>.gff` と同じ遺伝子 ID を `gene` という列に入れ、1つの遺伝子を1行にまとめます。ほかの列は自由に決められます |
+
+選んだ領域の遺伝子が `annotation` に2行以上あると、エラーで止まります。InterProScan の結果のようにドメインごとに行が分かれた表は、先に遺伝子ごとに1行にまとめてください。選んだ領域の遺伝子が `eggnog` や `annotation` に1つも見つからない場合は、ID の書き方が違う可能性が高いので、警告が出ます。
+
+### 戻り値
+
+遺伝子ごとに1行の tibble です。`show` に書いた領域の順、その中では位置の順に並びます。2つの領域に入る遺伝子は、両方に載ります。
+
+| 列 | 意味 |
+|---|---|
+| `region` | 領域の、`find_regions()` の一覧での番号 |
+| `genome`、`gene`、`chr`、`start`、`end`、`strand` | 遺伝子とその位置。向きが分からない場合、`strand` は `NA` |
+| `eggnog` の列 | query を除くすべての列。値は文字列です。eggNOG-mapper が `-` と書いた値と、ファイルにない遺伝子の値は `NA`。列は eggNOG-mapper のバージョンによって異なり、`Description` は version 2 にはありますが、3.0.0-beta6 にはありません |
+| `annotation` の列 | `gene` を除くすべての列。データフレームにない遺伝子の値は `NA`。すでにある列と同じ名前の列には、末尾に `_annotation` が付きます |

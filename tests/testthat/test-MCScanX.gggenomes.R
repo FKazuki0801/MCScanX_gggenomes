@@ -88,6 +88,21 @@ test_that("parse_MCScanX() warns without a tandem file", {
   expect_warning(suppressMessages(parse_MCScanX(prefix)), "tandem")
 })
 
+test_that("genes that start at the same position are in the order of MCScanX, by ID", {
+  prefix <- local_example()
+  gff <- paste0(prefix, ".gff")
+  genes <- readr::read_tsv(gff, col_names = c("chr", "gene", "start", "end"), show_col_types = FALSE)
+  first <- which(genes$gene == "spA_g011")
+  # spA_g011 は spA_g012 と同じ位置から始まり、より長い
+  genes$start[first + 1] <- genes$start[first]
+  genes$end[first] <- genes$end[first + 1] + 100
+  readr::write_tsv(genes, gff, col_names = FALSE)
+  readr::write_lines("spA_g012,spA_g013", paste0(prefix, ".tandem"))
+  tied <- parse_MCScanX(prefix, out = NULL)$genes
+  expect_equal(tied$order[match(c("spA_g011", "spA_g012", "spA_g013"), tied$gene)], 11:13)
+  expect_equal(tied$gene[!is.na(tied$array)], c("spA_g012", "spA_g013"))
+})
+
 test_that("parse_MCScanX() stops at truncated or mismatched files and writes nothing", {
   prefix <- local_example()
   collinearity <- paste0(prefix, ".collinearity")
@@ -202,6 +217,38 @@ test_that("max_gap sets how far apart blocks are joined, but never splits a bloc
   for (max_gap in list(2.5, -1, Inf, c(1, 2))) {
     expect_error(find(max_gap = max_gap), "max_gap must be")
   }
+})
+
+test_that("a partner region includes all tandem duplicates of its partners", {
+  # spB の 14-18 番はタンデム重複で、ペアは代表の 14 番にしかない
+  toy <- toy_syn(c(spA1 = 50, spB1 = 50), toy_block(1L, "spA1", 10:14, "spB1", 10:14))
+  toy$genes$array[toy$genes$gene %in% paste0("spB1_", 14:18)] <- 1L
+  given <- find_regions(toy, "spA1:10000-14500")
+  expect_equal(given$regions$region[-1], "spB1:10000-18500")
+  one <- find_regions(toy, "spA1_14", flank = 0)
+  expect_equal(one$regions$region[-1], "spB1:14000-18500")
+  expect_equal(one$regions$n_partners[-1], 1)
+  expect_equal(region_genes(one, show = 2)$gene[-1], paste0("spB1_", 14:18))
+})
+
+test_that("tandem duplicates do not draw a gene in two regions", {
+  # 指定した領域が並びの途中で切れているとき、相手の領域は指定した領域に入り込まない
+  toy <- toy_syn(c(spA1 = 50), toy_block(1L, "spA1", 10:12, "spA1", 16:18))
+  toy$genes$array[toy$genes$gene %in% paste0("spA1_", 14:16)] <- 1L
+  expect_equal(
+    find_regions(toy, "spA1:10000-14500")$regions$region,
+    c("spA1:10000-14500", "spA1:15000-18500")
+  )
+  # 1 つの並びにかかる 2 つの block は、max_gap にかかわらず 1 つの領域にする
+  toy <- toy_syn(c(spA1 = 50, spB1 = 50), rbind(
+    toy_block(1L, "spA1", 1:3, "spB1", 8:10),
+    toy_block(2L, "spA1", 4:6, "spB1", 13:15)
+  ))
+  toy$genes$array[toy$genes$gene %in% paste0("spB1_", 10:13)] <- 1L
+  expect_equal(
+    find_regions(toy, "spA1:1000-6500", max_gap = 0)$regions$region[-1],
+    "spB1:8000-15500"
+  )
 })
 
 test_that("a block on both sides of the given region gives one region on each side", {

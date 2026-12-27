@@ -1,0 +1,7 @@
+## emapper-3.0.0 (synthetic example)
+#query	seed_ortholog	evalue	score	Preferred_name	GOs	PFAMs
+spA_g012	0000.example	1e-100	300.0	FLC	-	SRF-TF,K-box
+spB_g012	0000.example	1e-98	295.0	FLC	-	SRF-TF,K-box
+spC_g019	0000.example	1e-95	290.0	FLC	-	SRF-TF,K-box
+spA_g010	0000.example	1e-20	90.0	-	-	Pkinase
+## 4 queries scanned

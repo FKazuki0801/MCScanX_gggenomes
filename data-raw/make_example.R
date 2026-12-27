@@ -53,3 +53,20 @@ genes |>
   ) |>
   select(chr, start, end, gene, score, strand) |>
   write_tsv("inst/extdata/example.bed", col_names = FALSE)
+
+# eggNOG-mapper 3 の .emapper.annotations の形。注目遺伝子 spA_g012 とその相手、spA_g010 だけにアノテーションがある
+eggnog <- tibble(
+  `#query` = c("spA_g012", "spB_g012", "spC_g019", "spA_g010"),
+  seed_ortholog = "0000.example",
+  evalue = c("1e-100", "1e-98", "1e-95", "1e-20"),
+  score = c("300.0", "295.0", "290.0", "90.0"),
+  Preferred_name = c("FLC", "FLC", "FLC", "-"),
+  GOs = "-",
+  PFAMs = c("SRF-TF,K-box", "SRF-TF,K-box", "SRF-TF,K-box", "Pkinase")
+)
+c(
+  "## emapper-3.0.0 (synthetic example)",
+  format_tsv(eggnog, escape = "none") |> sub(pattern = "\n$", replacement = ""),
+  "## 4 queries scanned"
+) |>
+  write_lines("inst/extdata/example.emapper.annotations")
