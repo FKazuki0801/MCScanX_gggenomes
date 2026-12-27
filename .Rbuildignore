@@ -7,3 +7,4 @@
 ^For_all_test$
 ^\.claude$
 ^\.zenodo\.json$
+^LICENSE\.md$
