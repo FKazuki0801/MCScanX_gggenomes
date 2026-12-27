@@ -250,8 +250,12 @@ partner_regions <- function(window, syn, focus, max_gap) {
 # 2 つの領域が逆向きに並ぶか。領域に一部だけかかる大きな block や局所逆位に引きずられないよう、
 # 領域内の遺伝子の並びで決める（Kendall の順位相関の符号）。ペアが 1 つなどで決まらなければ、block の向きに従う
 runs_opposite <- function(order1, order2, orientation) {
-  same <- sum(sign(outer(order1, order1, "-")) * sign(outer(order2, order2, "-")))
-  if (same == 0) {
+  same <- if (n_distinct(order1) >= 2 && n_distinct(order2) >= 2) {
+    stats::cor(order1, order2, method = "kendall")
+  } else {
+    0
+  }
+  if (is.na(same) || same == 0) {
     same <- sum(if_else(orientation == "minus", -1, 1))
   }
   same < 0

@@ -28,16 +28,26 @@ test_that("a region needs digits on both sides, but may have commas", {
   )
 })
 
-test_that("colours and labels of the wrong form are errors", {
+test_that("colours, shorten and labels of the wrong form are errors", {
   found <- find_regions(parse_example(), "spA_g012", flank = 4)
   expect_error(
     plot_synteny(found, colours = c("red", "blue"), font = "sans"),
     "three colours"
   )
   expect_error(
-    plot_synteny(found, labels = "Species a", font = "sans"),
-    "named by genome"
+    plot_synteny(found, shorten = "not_a_function", font = "sans"),
+    "shorten must be a function"
   )
+  for (bad in list(
+    "Species a",
+    c("Species a", spB_Chr1 = "Species b"),
+    c(spA_Chr1 = "Species a", spA_Chr1 = "Species a2")
+  )) {
+    expect_error(
+      plot_synteny(found, labels = bad, font = "sans"),
+      "uniquely named by genome"
+    )
+  }
 })
 
 test_that("labels for genomes that do not exist give a warning", {
@@ -114,4 +124,82 @@ test_that("a saved result works if links is a tibble, and otherwise the error sa
   again <- find_regions(reload(syn), "spA_g012", flank = 4)
   expect_equal(again$regions, found$regions)
   expect_no_error(plot_synteny(reload(again), font = "sans"))
+})
+
+test_that("prefix and out must be single paths", {
+  for (bad in list(123, NA_character_, c("a", "b"))) {
+    expect_error(parse_MCScanX(bad, out = NULL), "prefix must be a single path")
+    expect_error(parse_MCScanX(example_prefix(), out = bad), "out must be NULL or a single path")
+  }
+})
+
+test_that("duplicate block numbers in .collinearity are an error", {
+  prefix <- withr::local_tempfile()
+  for (ext in c(".gff", ".tandem", ".collinearity")) {
+    file.copy(paste0(example_prefix(), ext), paste0(prefix, ext))
+  }
+  collinearity <- paste0(prefix, ".collinearity")
+  lines <- readr::read_lines(collinearity)
+  # 2 つ目のブロックの番号を 0 に変えて重複させる
+  lines <- sub("^## Alignment 1:", "## Alignment 0:", lines)
+  readr::write_lines(lines, collinearity)
+  expect_error(parse_example(prefix), "duplicate block numbers")
+})
+
+test_that("coordinates above the 32-bit integer limit are read and written as whole numbers", {
+  prefix <- withr::local_tempfile()
+  for (ext in c(".gff", ".tandem", ".collinearity")) {
+    file.copy(paste0(example_prefix(), ext), paste0(prefix, ext))
+  }
+  gff <- paste0(prefix, ".gff")
+  offset <- 2.5e9
+  genes <- readr::read_tsv(gff, col_names = c("chr", "gene", "start", "end"), col_types = "ccdd")
+  genes$start <- genes$start + offset
+  genes$end <- genes$end + offset
+  readr::write_tsv(genes, gff, col_names = FALSE)
+
+  out <- withr::local_tempfile()
+  syn <- suppressMessages(parse_MCScanX(prefix, out = out, genome = "^[^_]+"))
+  expect_equal(min(syn$genes$start), min(genes$start))
+
+  # 書き出した TSV の座標列に小数点が付かないことを確認
+  coord_cols <- list(
+    genes = c("start", "end"),
+    blocks = c("start1", "end1", "start2", "end2"),
+    links = c("start1", "end1", "start2", "end2")
+  )
+  for (table in names(coord_cols)) {
+    raw <- readr::read_tsv(
+      paste0(out, "_", table, ".tsv.gz"),
+      col_types = readr::cols(.default = readr::col_character()),
+      n_max = 5
+    )
+    coords <- unlist(raw[coord_cols[[table]]], use.names = FALSE)
+    expect_true(all(grepl("^[0-9]+$", coords)))
+  }
+
+  found <- find_regions(syn, "spA_g012", flank = 4)
+  expect_match(found$regions$region[1], "^spA_Chr1:25000")
+})
+
+test_that("tandem arrays never cross chromosome boundaries", {
+  genes <- tibble::tibble(
+    genome = c("spA", "spA"),
+    chr = c("spA_Chr1", "spA_Chr2"),
+    order = c(1L, 1L),
+    gene = c("g1", "g2"),
+    start = c(100, 100),
+    end = c(200, 200)
+  )
+  tandem <- tibble::tibble(gene1 = "g1", gene2 = "g2")
+  marked <- mark_tandem_arrays(genes, tandem)
+  expect_true(all(is.na(marked$array)))
+})
+
+test_that("runs_opposite() handles single pairs, ties and reversed orders", {
+  expect_false(runs_opposite(1:5, 1:5, rep("plus", 5)))
+  expect_true(runs_opposite(1:5, 5:1, rep("plus", 5)))
+  expect_true(runs_opposite(1L, 1L, "minus"))
+  expect_false(runs_opposite(1L, 1L, "plus"))
+  expect_true(runs_opposite(c(1L, 1L), c(1L, 2L), c("minus", "minus")))
 })

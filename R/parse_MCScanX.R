@@ -54,6 +54,8 @@
 #' syn$genes
 parse_MCScanX <- function(prefix, out = prefix, genome = NULL, strand = NULL) {
   stopifnot(
+    "prefix must be a single path" = is_string(prefix),
+    "out must be NULL or a single path" = is.null(out) || is_string(out),
     "genome must be NULL or a single regular expression" =
       is.null(genome) || is_string(genome),
     "strand must be NULL or paths of GFF3 or BED files" =
@@ -66,8 +68,11 @@ parse_MCScanX <- function(prefix, out = prefix, genome = NULL, strand = NULL) {
 
   if (!is.null(out)) {
     write_tables(list(
-      genes = polars::as_polars_df(genes),
-      blocks = polars::as_polars_df(collinearity$blocks),
+      # 2.14 Gb 超の染色体座標を R 側では double で持つため、TSV 出力時は Int64 に戻して小数点が付かないようにする
+      genes = polars::as_polars_df(genes)$with_columns(pl$col(c("start", "end"))$cast(pl$Int64)),
+      blocks = polars::as_polars_df(collinearity$blocks)$with_columns(
+        pl$col(c("start1", "end1", "start2", "end2"))$cast(pl$Int64)
+      ),
       links = collinearity$links
     ), out)
   }
@@ -104,15 +109,23 @@ scan_tsv <- function(path, columns) {
 }
 
 # 染色体の上での順位（order）を付ける。相手領域のまとまりや flank は、距離ではなく遺伝子の数で数えるため
+# 巨大ゲノム（2.14 Gb 超の染色体）で 32-bit 整数があふれないよう、座標は double で読む
 read_genes <- function(path, genome = NULL) {
   genes <- readr::read_tsv(
     path,
     col_names = c("chr", "gene", "start", "end"),
-    col_types = "ccii",
+    col_types = "ccdd",
     progress = FALSE
   )
   stopifnot(
     "missing or invalid values in <prefix>.gff" = !anyNA(genes),
+    "gene coordinates must be whole numbers in <prefix>.gff" =
+      all(
+        is.finite(genes$start),
+        is.finite(genes$end),
+        genes$start == floor(genes$start),
+        genes$end == floor(genes$end)
+      ),
     "gene start must be <= end in <prefix>.gff" = all(genes$start <= genes$end),
     "duplicate gene IDs in <prefix>.gff" = !anyDuplicated(genes$gene)
   )
@@ -243,6 +256,9 @@ read_collinearity <- function(path, genes) {
     n_pairs = as.integer(header[, 5]),
     orientation = header[, 6]
   )
+  stopifnot(
+    "duplicate block numbers in <prefix>.collinearity" = !anyDuplicated(headers$block)
+  )
 
   # "  0-  0:<TAB>spA_g001<TAB>spB_g001<TAB>  1e-50"。空白だけの行は、ペアではないので除く
   pairs <- lines$
@@ -252,7 +268,8 @@ read_collinearity <- function(path, genes) {
       pl$col(c("gene1", "gene2", "e_value"))$str$strip_chars()
     )$
     collect()
-  positions <- polars::as_polars_lf(genes[c("genome", "chr", "order", "gene", "start", "end")])
+  positions <- polars::as_polars_lf(genes[c("genome", "chr", "order", "gene", "start", "end")])$
+    with_columns(pl$col(c("start", "end"))$cast(pl$Int64))
   unknown <- pl$concat(
     pairs$lazy()$select(gene = "gene1"),
     pairs$lazy()$select(gene = "gene2")
@@ -344,18 +361,20 @@ read_tandem <- function(path) {
 # 隣どうしがタンデム重複のペアである限り 1 つの並び（array）とする。重複のない遺伝子は NA
 mark_tandem_arrays <- function(genes, tandem) {
   tandem_ids <- c(
-    str_c(tandem$gene1, tandem$gene2, sep = " "),
-    str_c(tandem$gene2, tandem$gene1, sep = " ")
+    str_c(tandem$gene1, tandem$gene2, sep = "\t"),
+    str_c(tandem$gene2, tandem$gene1, sep = "\t")
   )
   genes |>
     arrange(chr, order) |>
     mutate(
-      array = cumsum(
-        !str_c(lag(gene, default = ""), gene, sep = " ") %in% tandem_ids
-      )
+      # 異なる染色体の端どうしが誤って同じ array にならないよう、同一染色体であることを確認する
+      array = cumsum(!(
+        chr == lag(chr, default = "") &
+          str_c(lag(gene, default = ""), gene, sep = "\t") %in% tandem_ids
+      ))
     ) |>
     mutate(
-      array = if_else(duplicated(array) | duplicated(array, fromLast = TRUE), array, NA)
+      array = if_else(duplicated(array) | duplicated(array, fromLast = TRUE), array, NA_integer_)
     )
 }
 

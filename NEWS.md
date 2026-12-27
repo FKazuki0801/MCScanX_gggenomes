@@ -1,3 +1,10 @@
+# MCScanX.gggenomes (development version)
+
+- `find_regions()` and `plot_synteny()` now compute region orientation with `stats::cor(..., method = "kendall")`, avoiding quadratic memory use on very large regions.
+- `parse_MCScanX()` now reads gene coordinates larger than the 32-bit integer limit (above 2.14 Gb) and writes them as whole numbers in the output tables.
+- `parse_MCScanX()` checks for duplicate block numbers in `.collinearity`, keeps tandem arrays within one chromosome, and validates `prefix` and `out`.
+- `plot_synteny()` checks that `shorten` is a function and that `labels` has unique, non-empty genome names.
+
 # MCScanX.gggenomes 0.10.0
 
 - `region_genes()` is new. It lists all genes in the regions you choose, with positions and strands, and adds their annotation from the `.emapper.annotations` files of eggNOG-mapper, from a data frame of your own, or from both.

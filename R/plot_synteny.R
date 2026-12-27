@@ -78,9 +78,15 @@ plot_synteny <- function(
   adjacent_only = FALSE
 ) {
   stopifnot(
+    "shorten must be a function" = is.function(shorten),
     "colours must be three colours" = length(colours) == 3,
-    "labels must be named by genome, such as c(spA = \"Species a\")" =
-      is.null(labels) || !is.null(names(labels)),
+    "labels must be uniquely named by genome, such as c(spA = \"Species a\")" =
+      is.null(labels) || (
+        is.character(labels) &&
+          !is.null(names(labels)) &&
+          all(nzchar(names(labels))) &&
+          !anyDuplicated(names(labels))
+      ),
     "adjacent_only must be TRUE or FALSE" = isTRUE(adjacent_only) || isFALSE(adjacent_only)
   )
   tracks <- read_tracks(found, show, focus)

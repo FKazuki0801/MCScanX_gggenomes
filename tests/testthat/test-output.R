@@ -60,6 +60,7 @@ test_that("save_synteny() sets the size from the number of tracks", {
 })
 
 test_that("save_synteny() writes PDF, and rejects other plots and sizes", {
+  skip_if_not(has_cairo(), "Cairo is not available")
   p <- plot_synteny(found, show = 2, font = "sans")
   path <- withr::local_tempfile(fileext = ".pdf")
   save_synteny(p, path)
