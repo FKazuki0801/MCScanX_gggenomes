@@ -1,4 +1,4 @@
-# MCScanX.gggenomes (development version)
+# MCScanX.gggenomes 0.10.1
 
 - `find_regions()` and `plot_synteny()` now compute region orientation with `stats::cor(..., method = "kendall")`, avoiding quadratic memory use on very large regions.
 - `parse_MCScanX()` now reads gene coordinates larger than the 32-bit integer limit (above 2.14 Gb) and writes them as whole numbers in the output tables.
